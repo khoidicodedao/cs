@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ôn Thi Phòng Thủ Mạng Cấp 3 (700 Câu)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=4" />
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-link" data-nav="dashboard">
+        <div class="brand-logo-icon">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+          </svg>
+        </div>
+        <div class="brand-info">
+          <h1>PHÒNG THỦ MẠNG</h1>
+          <span>Chuyên sâu Cấp 3 • 700 Câu</span>
+        </div>
+      </div>
+
+      <nav>
+        <ul class="app-nav">
+          <li>
+            <a class="nav-link active" data-nav="dashboard">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+              </svg>
+              <span>Tổng quan</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav-link" data-nav="study">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+              </svg>
+              <span>Học theo chương</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav-link" data-nav="exam-setup">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z" />
+              </svg>
+              <span>Thi thử 100 câu</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav-link" data-nav="wrong-questions">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+              </svg>
+              <span>Câu hay sai</span>
+              <span id="nav-wrong-badge" class="nav-pill" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav-link" data-nav="bookmarks">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" />
+              </svg>
+              <span>Đã lưu</span>
+              <span id="nav-bookmark-badge" class="nav-pill" style="display: none; background: var(--color-warning);">0</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav-link" data-nav="search">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+              </svg>
+              <span>Tra cứu</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="header-controls">
+        <button id="btn-toggle-sound" class="btn-icon" title="Âm thanh phản hồi">
+          <svg id="icon-sound-on" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.757 3.63 8.25 4.51 8.25H6.75z" />
+          </svg>
+        </button>
+        <button id="btn-toggle-theme" class="btn-icon" title="Giao diện Sáng/Tối">
+          <svg id="icon-theme" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main App Shell -->
+  <main class="app-main">
+
+    <!-- 1. DASHBOARD VIEW -->
+    <section id="view-dashboard" class="view-panel active">
+      <!-- Bento Hero Banner -->
+      <div class="bento-hero">
+        <div class="bento-hero-info">
+          <h2>Hệ Thống Ôn Thi Phòng Thủ Mạng Cấp 3</h2>
+          <p>Ngân hàng 701 câu hỏi lý thuyết chính thống chia theo 9 chương (CCNA, CEH, Cloud+, CSA, CTIA, CHFI, ECIH, GCFE, GCIA). Hỗ trợ trộn đề chuẩn 100 câu và ghi nhớ tự động các câu hay sai.</p>
+          <div class="bento-hero-actions">
+            <button class="btn btn-primary" data-nav="exam-setup">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z" /></svg>
+              Thi thử 100 câu
+            </button>
+            <button class="btn btn-secondary" data-nav="wrong-questions">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>
+              Ôn các câu hay sai
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bento Stats Grid -->
+      <div class="bento-stats">
+        <div class="bento-stat-card">
+          <div class="stat-header">
+            <span>Tổng câu hỏi</span>
+            <div class="stat-icon-wrap">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" /></svg>
+            </div>
+          </div>
+          <div class="stat-value" id="dash-total-q">701</div>
+          <div class="stat-footer">9 chương kiến thức</div>
+        </div>
+
+        <div class="bento-stat-card">
+          <div class="stat-header">
+            <span>Đã luyện tập</span>
+            <div class="stat-icon-wrap" style="color: var(--accent-primary);">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            </div>
+          </div>
+          <div class="stat-value" id="dash-answered-q">0 (0%)</div>
+          <div class="stat-footer">Mức độ bao phủ đề</div>
+        </div>
+
+        <div class="bento-stat-card">
+          <div class="stat-header">
+            <span>Tỉ lệ đúng</span>
+            <div class="stat-icon-wrap" style="color: var(--color-success);">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
+            </div>
+          </div>
+          <div class="stat-value" id="dash-accuracy">0%</div>
+          <div class="stat-footer">Độ chuẩn xác</div>
+        </div>
+
+        <div class="bento-stat-card" style="cursor: pointer;" data-nav="wrong-questions">
+          <div class="stat-header">
+            <span>Câu hay sai</span>
+            <div class="stat-icon-wrap" style="color: var(--color-error);">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" /></svg>
+            </div>
+          </div>
+          <div class="stat-value" id="dash-wrong-q" style="color: var(--color-error);">0</div>
+          <div class="stat-footer">Cần ôn tập lại</div>
+        </div>
+
+        <div class="bento-stat-card" style="cursor: pointer;" data-nav="bookmarks">
+          <div class="stat-header">
+            <span>Đã đánh dấu</span>
+            <div class="stat-icon-wrap" style="color: var(--color-warning);">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" /></svg>
+            </div>
+          </div>
+          <div class="stat-value" id="dash-bookmarks">0</div>
+          <div class="stat-footer">Câu lưu cần nhớ</div>
+        </div>
+
+        <div class="bento-stat-card">
+          <div class="stat-header">
+            <span>Lần thi thử</span>
+            <div class="stat-icon-wrap">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 18.75h-9m9 0a3 3 0 013 3h-15a3 3 0 013-3m9 0v-3.375c0-.621-.503-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.007 0H9.496m5.007 0V9.375a3 3 0 00-3-3h-1a3 3 0 00-3 3v6m7.007 0h-.007" /></svg>
+            </div>
+          </div>
+          <div class="stat-value" id="dash-exams-count">0</div>
+          <div class="stat-footer">Đã hoàn thành</div>
+        </div>
+      </div>
+
+      <!-- 9 Chapters Bento Grid -->
+      <div class="section-heading">
+        <h3>
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" /></svg>
+          Ngân Hàng 9 Chương Kiến Thức
+        </h3>
+      </div>
+      <div id="dash-chapters-grid" class="chapters-bento-grid"></div>
+
+      <!-- Exam History -->
+      <div class="section-heading" style="margin-top: 2rem;">
+        <h3>
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+          Lịch Sử Bài Thi Thử Gần Đây
+        </h3>
+      </div>
+      <div id="dash-exam-history" class="chapter-tile" style="margin-bottom: 2rem;"></div>
+
+      <div style="text-align: right; margin-top: 1rem;">
+        <button class="btn btn-secondary btn-sm" onclick="App.resetAllUserData()" style="color: var(--color-error);">
+          Đặt lại toàn bộ tiến độ học
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. CHAPTER STUDY VIEW -->
+    <section id="view-study" class="view-panel">
+      <div class="study-layout">
+        <!-- Sidebar Controls -->
+        <aside class="sidebar-card">
+          <h4>Bộ Lọc Chương Học</h4>
+          
+          <div class="control-field">
+            <label for="study-chapter-select">Chương học:</label>
+            <select id="study-chapter-select" class="select-modern"></select>
+          </div>
+
+          <div class="control-field">
+            <label for="study-topic-select">Chủ đề chi tiết:</label>
+            <select id="study-topic-select" class="select-modern">
+              <option value="all">Tất cả chủ đề</option>
+            </select>
+          </div>
+
+          <div class="control-field">
+            <label for="study-diff-select">Độ khó:</label>
+            <select id="study-diff-select" class="select-modern">
+              <option value="all">Tất cả</option>
+              <option value="Dễ">Dễ</option>
+              <option value="Trung bình">Trung bình</option>
+              <option value="Khó">Khó</option>
+            </select>
+          </div>
+
+          <div class="control-field">
+            <label for="study-mode-select">Chế độ hiển thị:</label>
+            <select id="study-mode-select" class="select-modern">
+              <option value="practice">Luyện tập (Bấm chọn đáp án)</option>
+              <option value="flashcard">Flashcard (Lật thẻ nhớ)</option>
+            </select>
+          </div>
+
+          <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border-subtle); font-size: 0.75rem; color: var(--text-dim); line-height: 1.5;">
+            <strong>Phím tắt:</strong><br>
+            • <code>1-4</code> hoặc <code>A-D</code>: Chọn đáp án<br>
+            • <code>Space</code>: Lật đáp án<br>
+            • <code>← / →</code>: Chuyển câu
+          </div>
+        </aside>
+
+        <!-- Question View Container -->
+        <div class="question-container" id="study-question-container"></div>
+      </div>
+    </section>
+
+    <!-- 3. EXAM SETUP VIEW -->
+    <section id="view-exam-setup" class="view-panel">
+      <div style="max-width: 580px; margin: 1.5rem auto;">
+        <div class="card-question" style="padding: 2rem;">
+          <h3 style="font-size: 1.35rem; font-weight: 800; text-align: center; margin-bottom: 0.35rem;">
+            Tạo Đề Thi Thử Trắc Nghiệm
+          </h3>
+          <p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.75rem;">
+            Hệ thống bốc ngẫu nhiên câu hỏi từ ngân hàng 701 câu, tính giờ và chấm điểm tự động.
+          </p>
+
+          <div class="control-field" style="margin-bottom: 1.25rem;">
+            <label for="exam-count-select" style="font-weight: 700; font-size: 0.825rem;">Số lượng câu hỏi:</label>
+            <select id="exam-count-select" class="select-modern" style="padding: 0.65rem;">
+              <option value="100" selected>100 câu hỏi (Chuẩn đề thi Cấp 3)</option>
+              <option value="50">50 câu hỏi (Thi nhanh 45 phút)</option>
+              <option value="25">25 câu hỏi (Kiểm tra nhanh 20 phút)</option>
+              <option value="700">Tất cả 701 câu hỏi (Ôn tập toàn diện)</option>
+            </select>
+          </div>
+
+          <div class="control-field" style="margin-bottom: 1.25rem;">
+            <label for="exam-mode-select" style="font-weight: 700; font-size: 0.825rem;">Phương thức trộn đề:</label>
+            <select id="exam-mode-select" class="select-modern" style="padding: 0.65rem;">
+              <option value="balanced" selected>Trộn cân đối theo tỉ lệ 9 chương (Khuyên dùng)</option>
+              <option value="random">Trộn ngẫu nhiên hoàn toàn từ 700 câu</option>
+              <option value="wrong">Chỉ thi các câu đã từng trả lời sai</option>
+            </select>
+          </div>
+
+          <div class="control-field" style="margin-bottom: 1.75rem;">
+            <label for="exam-minutes-select" style="font-weight: 700; font-size: 0.825rem;">Thời gian làm bài:</label>
+            <select id="exam-minutes-select" class="select-modern" style="padding: 0.65rem;">
+              <option value="90" selected>90 phút (Thời gian thi chuẩn)</option>
+              <option value="60">60 phút (Áp lực cao)</option>
+              <option value="120">120 phút (Thoải mái)</option>
+              <option value="999">Không giới hạn thời gian</option>
+            </select>
+          </div>
+
+          <button class="btn btn-primary btn-lg" style="width: 100%;" onclick="App.startExamFromForm()">
+            Bắt đầu làm bài thi ngay
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. ACTIVE EXAM VIEW -->
+    <section id="view-exam" class="view-panel">
+      <div class="exam-top-bar">
+        <div>
+          <h3 id="exam-title-display" style="font-size: 1.05rem; font-weight: 700;">Đề thi 100 câu</h3>
+          <span style="font-size: 0.775rem; color: var(--text-muted);">
+            Tiến độ: <strong id="exam-answered-count">0 / 100</strong> câu
+          </span>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <div id="exam-timer-display" class="exam-clock">00:00</div>
+          <button class="btn btn-success btn-sm" onclick="App.confirmSubmitExam()">
+            Nộp bài
+          </button>
+        </div>
+      </div>
+
+      <div class="exam-screen">
+        <div id="exam-question-container"></div>
+
+        <aside class="palette-wrap">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase;">Danh sách câu</span>
+          </div>
+          <div id="exam-palette-grid" class="grid-palette"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 5. EXAM RESULT VIEW -->
+    <section id="view-exam-result" class="view-panel">
+      <div id="exam-result-container">
+        <div class="score-card">
+          <span class="tag tag-blue" id="res-badge" style="font-size: 0.85rem; padding: 0.35rem 0.85rem;">KẾT QUẢ</span>
+          <div class="score-number" id="res-score">
+            0 <span>/ 100</span>
+          </div>
+          <p id="res-message" style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1rem;"></p>
+
+          <div class="score-stats-row">
+            <div class="score-stat">
+              <strong style="color: var(--color-success);" id="res-correct-count">0</strong>
+              <span>Câu đúng</span>
+            </div>
+            <div class="score-stat">
+              <strong style="color: var(--color-error);" id="res-wrong-count">0</strong>
+              <span>Câu sai</span>
+            </div>
+            <div class="score-stat">
+              <strong style="color: var(--color-warning);" id="res-unanswered-count">0</strong>
+              <span>Chưa làm</span>
+            </div>
+            <div class="score-stat">
+              <strong id="res-time-spent">0p 0s</strong>
+              <span>Thời gian</span>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: center; gap: 0.75rem; margin-top: 1.25rem;">
+            <button class="btn btn-primary" onclick="App.navigate('exam-setup')">Làm đề mới</button>
+            <button class="btn btn-secondary" onclick="App.renderResultReview('wrong')">Chỉ xem câu sai</button>
+            <button class="btn btn-secondary" onclick="App.navigate('dashboard')">Về trang chủ</button>
+          </div>
+        </div>
+
+        <div class="section-heading">
+          <h3>Chi Tiết Câu Hỏi & Đáp Án</h3>
+          <div style="display: flex; gap: 0.35rem;">
+            <button class="btn btn-secondary btn-sm result-filter-btn active" data-filter="all" onclick="App.renderResultReview('all')">Tất cả</button>
+            <button class="btn btn-secondary btn-sm result-filter-btn" data-filter="wrong" onclick="App.renderResultReview('wrong')">Câu sai</button>
+            <button class="btn btn-secondary btn-sm result-filter-btn" data-filter="correct" onclick="App.renderResultReview('correct')">Câu đúng</button>
+          </div>
+        </div>
+
+        <div id="result-review-list"></div>
+      </div>
+    </section>
+
+    <!-- 6. WRONG QUESTIONS VIEW -->
+    <section id="view-wrong-questions" class="view-panel">
+      <div class="section-heading">
+        <div>
+          <h3>Ngân Hàng Các Câu Hay Sai</h3>
+          <span style="font-size: 0.8rem; color: var(--text-muted);">Tự động lưu trữ các câu bạn trả lời sai để luyện lại đến khi nắm vững.</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <button class="btn btn-primary btn-sm" onclick="App.startPracticeWrongQuestions()">Luyện tập các câu sai này</button>
+          <span class="tag tag-red" id="wrong-count-header">0 câu</span>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem; margin-bottom: 1rem; align-items: center;">
+        <label for="wrong-chapter-select" style="font-size: 0.8rem; font-weight: 600;">Lọc theo chương:</label>
+        <select id="wrong-chapter-select" class="select-modern" style="max-width: 220px;">
+          <option value="all">Tất cả các chương</option>
+          <option value="CCNA">CCNA</option>
+          <option value="CEH">CEH</option>
+          <option value="Cloud+">Cloud+</option>
+          <option value="CSA">CSA</option>
+          <option value="CTIA">CTIA</option>
+          <option value="CHFI">CHFI</option>
+          <option value="ECIH">ECIH</option>
+          <option value="GCFE">GCFE</option>
+          <option value="GCIA">GCIA</option>
+        </select>
+      </div>
+
+      <div id="wrong-questions-list"></div>
+    </section>
+
+    <!-- 7. BOOKMARKS VIEW -->
+    <section id="view-bookmarks" class="view-panel">
+      <div class="section-heading">
+        <div>
+          <h3>Câu Hỏi Đã Đánh Dấu</h3>
+          <span style="font-size: 0.8rem; color: var(--text-muted);">Các câu hỏi quan trọng bạn lưu lại để xem lại nhanh.</span>
+        </div>
+        <span class="tag tag-amber" id="bookmarks-count-header">0 câu</span>
+      </div>
+
+      <div id="bookmarks-list"></div>
+    </section>
+
+    <!-- 8. SEARCH VIEW -->
+    <section id="view-search" class="view-panel">
+      <div class="section-heading">
+        <div>
+          <h3>Tra Cứu Ngân Hàng 700 Câu</h3>
+          <span style="font-size: 0.8rem; color: var(--text-muted);">Tìm nhanh theo từ khóa nội dung, đáp án, hoặc sơ đồ.</span>
+        </div>
+        <span class="tag tag-blue" id="search-count-header">701 câu</span>
+      </div>
+
+      <div class="card-question" style="margin-bottom: 1.25rem; padding: 1rem;">
+        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.75rem;">
+          <div>
+            <label style="font-size: 0.75rem; font-weight: 600; display: block; margin-bottom: 0.25rem;">Từ khóa tìm kiếm:</label>
+            <input type="text" id="search-input" class="input-modern" placeholder="Ví dụ: VLAN, Snort, Wireshark, SQL..." />
+          </div>
+          <div>
+            <label style="font-size: 0.75rem; font-weight: 600; display: block; margin-bottom: 0.25rem;">Chương:</label>
+            <select id="search-chapter-select" class="select-modern">
+              <option value="all">Tất cả các chương</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 0.75rem; font-weight: 600; display: block; margin-bottom: 0.25rem;">Độ khó:</label>
+            <select id="search-diff-select" class="select-modern">
+              <option value="all">Tất cả</option>
+              <option value="Dễ">Dễ</option>
+              <option value="Trung bình">Trung bình</option>
+              <option value="Khó">Khó</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="search-results-list"></div>
+    </section>
+
+  </main>
+
+  <!-- Image Lightbox Modal -->
+  <div id="lightbox-modal" class="lightbox" onclick="App.closeLightbox()">
+    <img id="lightbox-img" class="lightbox-content" src="" alt="Exhibit Zoom" />
+  </div>
+
+  <!-- Toast Notification Shelf -->
+  <div id="toast-shelf" class="toast-shelf"></div>
+
+  <!-- Static Questions Data (Guarantees 100% offline & instant load) -->
+  <script src="js/questions-data.js?v=4"></script>
+  <!-- Audio Web API -->
+  <script src="js/audio.js?v=4"></script>
+  <!-- API Client -->
+  <script src="js/api.js?v=4"></script>
+  <!-- Main Application Logic -->
+  <script src="js/app.js?v=4"></script>
+</body>
+</html>

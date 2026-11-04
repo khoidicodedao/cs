@@ -1,0 +1,118 @@
+{
+  "stats": {
+    "totalAnswered": 10,
+    "totalCorrect": 1,
+    "totalIncorrect": 9,
+    "examsCompleted": 1
+  },
+  "wrongQuestions": {
+    "5": {
+      "wrongCount": 1,
+      "correctStreak": 0,
+      "lastAttempt": "2026-11-04T13:36:00.599Z",
+      "lastWrongAnswer": "A"
+    },
+    "6": {
+      "wrongCount": 1,
+      "correctStreak": 0,
+      "lastAttempt": "2026-11-04T13:29:03.152Z",
+      "lastWrongAnswer": "C"
+    },
+    "7": {
+      "wrongCount": 1,
+      "correctStreak": 0,
+      "lastAttempt": "2026-11-04T13:29:05.633Z",
+      "lastWrongAnswer": "A"
+    },
+    "8": {
+      "wrongCount": 1,
+      "correctStreak": 0,
+      "lastAttempt": "2026-11-04T13:29:08.650Z",
+      "lastWrongAnswer": "C"
+    },
+    "169": {
+      "wrongCount": 1,
+      "correctStreak": 0,
+      "lastAttempt": "2026-11-04T13:43:31.176Z",
+      "lastWrongAnswer": "A"
+    },
+    "494": {
+      "wrongCount": 1,
+      "correctStreak": 0,
+      "lastAttempt": "2026-11-04T13:35:38.495Z",
+      "lastWrongAnswer": "A"
+    },
+    "524": {
+      "wrongCount": 1,
+      "correctStreak": 0,
+      "lastAttempt": "2026-11-04T13:35:38.495Z",
+      "lastWrongAnswer": "A"
+    },
+    "640": {
+      "wrongCount": 1,
+      "correctStreak": 0,
+      "lastAttempt": "2026-11-04T13:35:38.495Z",
+      "lastWrongAnswer": "D"
+    }
+  },
+  "bookmarks": {},
+  "history": {
+    "5": {
+      "lastAnswer": "A",
+      "isCorrect": false,
+      "updatedAt": "2026-11-04T13:36:00.599Z"
+    },
+    "6": {
+      "lastAnswer": "C",
+      "isCorrect": false,
+      "updatedAt": "2026-11-04T13:29:03.152Z"
+    },
+    "7": {
+      "lastAnswer": "A",
+      "isCorrect": false,
+      "updatedAt": "2026-11-04T13:29:05.633Z"
+    },
+    "8": {
+      "lastAnswer": "C",
+      "isCorrect": false,
+      "updatedAt": "2026-11-04T13:29:08.650Z"
+    },
+    "9": {
+      "lastAnswer": "A",
+      "isCorrect": true,
+      "updatedAt": "2026-11-04T13:29:12.818Z"
+    },
+    "169": {
+      "lastAnswer": "A",
+      "isCorrect": false,
+      "updatedAt": "2026-11-04T13:43:31.176Z"
+    },
+    "494": {
+      "lastAnswer": "A",
+      "isCorrect": false,
+      "updatedAt": "2026-11-04T13:35:38.495Z"
+    },
+    "524": {
+      "lastAnswer": "A",
+      "isCorrect": false,
+      "updatedAt": "2026-11-04T13:35:38.495Z"
+    },
+    "640": {
+      "lastAnswer": "D",
+      "isCorrect": false,
+      "updatedAt": "2026-11-04T13:35:38.495Z"
+    }
+  },
+  "exams": [
+    {
+      "id": "exam_1793799326166",
+      "title": "Đề thi trắc nghiệm 100 câu (Trộn chuẩn 9 chương)",
+      "timestamp": "2026-11-04T13:35:38.495Z",
+      "timeSpentSeconds": 12,
+      "total": 3,
+      "correctCount": 0,
+      "scorePercent": 0,
+      "isPassed": false
+    }
+  ]
+}

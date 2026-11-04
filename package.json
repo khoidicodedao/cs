@@ -1,0 +1,21 @@
+{
+  "name": "thi-ly-thuyet-phong-thu-mang",
+  "version": "1.0.0",
+  "description": "Ung dung on tap va thi thu 700 cau hoi ly thuyet Phong thu mang chuyen sau cap 3",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js"
+  },
+  "keywords": [
+    "quiz",
+    "exam",
+    "network-defense",
+    "ccna",
+    "ceh"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

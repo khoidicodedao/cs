@@ -1,0 +1,1524 @@
+// Main Application Logic
+window.App = {
+  state: {
+    theme: localStorage.getItem('theme') || 'light',
+    sound: localStorage.getItem('sound') !== 'false',
+    currentView: 'dashboard',
+    stats: null,
+    chapters: [],
+    
+    // Chapter study state
+    study: {
+      chapter: 'CCNA',
+      topic: 'all',
+      difficulty: 'all',
+      mode: 'practice', // 'practice' or 'flashcard'
+      questions: [],
+      currentIndex: 0,
+      currentResult: null,
+      isFlipped: false
+    },
+
+    // Exam state
+    exam: {
+      active: false,
+      examId: null,
+      title: 'Đề thi 100 câu',
+      questions: [],
+      currentIndex: 0,
+      userAnswers: {},
+      flagged: {},
+      timerSeconds: 90 * 60,
+      initialTimerSeconds: 90 * 60,
+      timerInterval: null,
+      lastResult: null
+    },
+
+    // Wrong questions bank
+    wrongBank: {
+      chapter: 'all',
+      questions: [],
+      page: 1,
+      total: 0
+    },
+
+    // Bookmarks
+    bookmarks: {
+      chapter: 'all',
+      questions: [],
+      page: 1,
+      total: 0
+    },
+
+    // Search
+    search: {
+      query: '',
+      chapter: 'all',
+      difficulty: 'all',
+      questions: [],
+      total: 0
+    }
+  },
+
+  async init() {
+    this.applyTheme(this.state.theme);
+    if (window.AudioManager) window.AudioManager.enabled = this.state.sound;
+    this.updateSoundIcon();
+
+    this.bindEvents();
+    await this.refreshGlobalData();
+    this.navigate('dashboard');
+  },
+
+  // Fallback to static QUESTION_BANK if backend is not reachable
+  getStaticQuestions() {
+    return window.QUESTION_BANK || [];
+  },
+
+  async refreshGlobalData() {
+    try {
+      const [stats, chapters] = await Promise.all([
+        API.getStats().catch(() => null),
+        API.getChapters().catch(() => null)
+      ]);
+
+      if (stats && chapters) {
+        this.state.stats = stats;
+        this.state.chapters = chapters;
+      } else {
+        // Fallback calculation from static QUESTION_BANK
+        this.computeStaticStatsAndChapters();
+      }
+    } catch (err) {
+      this.computeStaticStatsAndChapters();
+    }
+
+    this.updateBadges();
+    if (this.state.currentView === 'dashboard') {
+      this.renderDashboard();
+    }
+  },
+
+  computeStaticStatsAndChapters() {
+    const questions = this.getStaticQuestions();
+    const chapterMap = {};
+    const localWrong = JSON.parse(localStorage.getItem('local_wrong') || '{}');
+    const localBookmarks = JSON.parse(localStorage.getItem('local_bookmarks') || '{}');
+    const localHistory = JSON.parse(localStorage.getItem('local_history') || '{}');
+
+    questions.forEach(q => {
+      if (!chapterMap[q.chapter]) {
+        chapterMap[q.chapter] = {
+          name: q.chapter,
+          totalQuestions: 0,
+          answered: 0,
+          correct: 0,
+          wrong: 0,
+          topics: new Set()
+        };
+      }
+      const c = chapterMap[q.chapter];
+      c.totalQuestions++;
+      if (q.topic) c.topics.add(q.topic);
+      if (localHistory[q.id]) {
+        c.answered++;
+        if (localHistory[q.id].isCorrect) c.correct++;
+        else c.wrong++;
+      }
+    });
+
+    this.state.chapters = Object.values(chapterMap).map(c => ({
+      ...c,
+      topics: Array.from(c.topics),
+      wrongQuestionsCount: Object.keys(localWrong).filter(qId => {
+        const q = questions.find(item => item.id === Number(qId));
+        return q && q.chapter === c.name && localWrong[qId] > 0;
+      }).length,
+      completionRate: c.totalQuestions ? Math.round((c.answered / c.totalQuestions) * 100) : 0,
+      accuracyRate: c.answered ? Math.round((c.correct / c.answered) * 100) : 0
+    }));
+
+    const totalAnswered = Object.keys(localHistory).length;
+    this.state.stats = {
+      totalQuestions: questions.length,
+      answeredCount: totalAnswered,
+      coveragePercent: questions.length ? Math.round((totalAnswered / questions.length) * 100) : 0,
+      accuracyPercent: 0,
+      wrongQuestionsCount: Object.keys(localWrong).length,
+      bookmarksCount: Object.keys(localBookmarks).length,
+      examsCompleted: JSON.parse(localStorage.getItem('local_exams') || '[]').length,
+      recentExams: JSON.parse(localStorage.getItem('local_exams') || '[]').slice(0, 5)
+    };
+  },
+
+  updateBadges() {
+    const wrongBadge = document.getElementById('nav-wrong-badge');
+    const bookmarkBadge = document.getElementById('nav-bookmark-badge');
+
+    if (wrongBadge && this.state.stats) {
+      const count = this.state.stats.wrongQuestionsCount || 0;
+      wrongBadge.textContent = count;
+      wrongBadge.style.display = count > 0 ? 'inline-block' : 'none';
+    }
+
+    if (bookmarkBadge && this.state.stats) {
+      const count = this.state.stats.bookmarksCount || 0;
+      bookmarkBadge.textContent = count;
+      bookmarkBadge.style.display = count > 0 ? 'inline-block' : 'none';
+    }
+  },
+
+  // Navigation router
+  navigate(viewName, params = {}) {
+    if (this.state.exam.active && viewName !== 'exam') {
+      if (!confirm('Bạn đang trong bài thi thử! Bạn có chắc muốn thoát không? Tiến trình thi sẽ bị hủy.')) {
+        return;
+      }
+      this.clearExamTimer();
+      this.state.exam.active = false;
+    }
+
+    this.state.currentView = viewName;
+    document.querySelectorAll('.view-panel').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-link').forEach(el => el.classList.remove('active'));
+
+    const navBtn = document.querySelector(`[data-nav="${viewName}"]`);
+    if (navBtn) navBtn.classList.add('active');
+
+    const viewEl = document.getElementById(`view-${viewName}`);
+    if (viewEl) viewEl.classList.add('active');
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    switch (viewName) {
+      case 'dashboard':
+        this.renderDashboard();
+        break;
+      case 'study':
+        if (params.chapter) this.state.study.chapter = params.chapter;
+        this.loadChapterQuestions();
+        break;
+      case 'exam-setup':
+        this.renderExamSetup();
+        break;
+      case 'exam':
+        this.renderExamQuestion();
+        break;
+      case 'exam-result':
+        this.renderExamResult();
+        break;
+      case 'wrong-questions':
+        this.loadWrongQuestions();
+        break;
+      case 'bookmarks':
+        this.loadBookmarks();
+        break;
+      case 'search':
+        this.renderSearch();
+        break;
+    }
+  },
+
+  // Theme & Audio toggle
+  applyTheme(theme) {
+    this.state.theme = theme;
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('theme', theme);
+    const themeBtn = document.getElementById('btn-toggle-theme');
+    if (themeBtn) {
+      themeBtn.innerHTML = theme === 'dark'
+        ? `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" /></svg>`
+        : `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" /></svg>`;
+    }
+  },
+
+  toggleTheme() {
+    this.applyTheme(this.state.theme === 'dark' ? 'light' : 'dark');
+  },
+
+  toggleSound() {
+    this.state.sound = !this.state.sound;
+    if (window.AudioManager) window.AudioManager.enabled = this.state.sound;
+    localStorage.setItem('sound', this.state.sound);
+    this.updateSoundIcon();
+    this.showToast(this.state.sound ? 'Âm thanh: BẬT' : 'Âm thanh: TẮT');
+  },
+
+  updateSoundIcon() {
+    const soundBtn = document.getElementById('btn-toggle-sound');
+    if (soundBtn) {
+      soundBtn.innerHTML = this.state.sound
+        ? `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.757 3.63 8.25 4.51 8.25H6.75z" /></svg>`
+        : `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-7.5l4.72-4.72a.75.75 0 011.28.531v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.506-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.395C2.806 8.757 3.63 8.25 4.51 8.25H6.75z" /></svg>`;
+    }
+  },
+
+  showToast(message) {
+    const shelf = document.getElementById('toast-shelf');
+    if (!shelf) return;
+    const toast = document.createElement('div');
+    toast.className = 'toast-item';
+    toast.textContent = message;
+    shelf.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateY(6px)';
+      setTimeout(() => toast.remove(), 200);
+    }, 2400);
+  },
+
+  openLightbox(src) {
+    const modal = document.getElementById('lightbox-modal');
+    const img = document.getElementById('lightbox-img');
+    if (modal && img) {
+      img.src = src;
+      modal.classList.add('active');
+    }
+  },
+
+  closeLightbox() {
+    const modal = document.getElementById('lightbox-modal');
+    if (modal) modal.classList.remove('active');
+  },
+
+  // ==========================================
+  // DASHBOARD VIEW
+  // ==========================================
+  renderDashboard() {
+    const stats = this.state.stats;
+    if (!stats) return;
+
+    // Stat values
+    document.getElementById('dash-total-q').textContent = stats.totalQuestions || 701;
+    document.getElementById('dash-answered-q').textContent = `${stats.answeredCount || 0} (${stats.coveragePercent || 0}%)`;
+    document.getElementById('dash-accuracy').textContent = `${stats.accuracyPercent || 0}%`;
+    document.getElementById('dash-wrong-q').textContent = stats.wrongQuestionsCount || 0;
+    document.getElementById('dash-bookmarks').textContent = stats.bookmarksCount || 0;
+    document.getElementById('dash-exams-count').textContent = stats.examsCompleted || 0;
+
+    // Render Chapters Bento Grid
+    const chaptersContainer = document.getElementById('dash-chapters-grid');
+    if (!chaptersContainer) return;
+
+    chaptersContainer.innerHTML = this.state.chapters.map(c => {
+      return `
+        <div class="chapter-tile">
+          <div class="tile-top">
+            <h4 class="tile-title">${c.name}</h4>
+            <span class="tag tag-blue">${c.totalQuestions} câu</span>
+          </div>
+          <div class="tile-stat-row">
+            <span>Đã làm: <strong>${c.answered}/${c.totalQuestions}</strong></span>
+            <span>Đúng: <strong>${c.correct}</strong> • Sai: <strong>${c.wrong}</strong></span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-thumb ${c.completionRate === 100 ? 'done' : ''}" style="width: ${c.completionRate}%"></div>
+          </div>
+          <div class="tile-stat-row" style="margin-bottom: 0.85rem;">
+            <span>Tiến độ: <strong>${c.completionRate}%</strong></span>
+            ${c.wrongQuestionsCount > 0 ? `<span class="tag tag-red">${c.wrongQuestionsCount} câu sai</span>` : ''}
+          </div>
+          <div class="tile-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-action="study-chapter" data-chapter="${c.name}">
+              Học ngay
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="exam-chapter" data-chapter="${c.name}">
+              Thi chương
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Recent exams history
+    const historyContainer = document.getElementById('dash-exam-history');
+    if (historyContainer) {
+      if (!stats.recentExams || stats.recentExams.length === 0) {
+        historyContainer.innerHTML = `
+          <div class="empty-box">
+            <div class="empty-icon-wrap">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            </div>
+            <h4>Chưa có bài thi thử nào</h4>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">Hãy kiểm tra năng lực với đề thi trộn 100 câu chuẩn kỳ thi.</p>
+            <button class="btn btn-primary btn-sm" data-nav="exam-setup">Bắt đầu thi thử 100 câu</button>
+          </div>
+        `;
+      } else {
+        historyContainer.innerHTML = `
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left;">
+              <thead>
+                <tr style="border-bottom: 1px solid var(--border-subtle); color: var(--text-muted);">
+                  <th style="padding: 0.5rem 0.75rem;">Thời gian</th>
+                  <th style="padding: 0.5rem 0.75rem;">Tên bài thi</th>
+                  <th style="padding: 0.5rem 0.75rem;">Kết quả</th>
+                  <th style="padding: 0.5rem 0.75rem;">Điểm</th>
+                  <th style="padding: 0.5rem 0.75rem;">Đánh giá</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${stats.recentExams.map(ex => {
+                  const dateStr = new Date(ex.timestamp).toLocaleDateString('vi-VN');
+                  return `
+                    <tr style="border-bottom: 1px solid var(--border-subtle);">
+                      <td style="padding: 0.5rem 0.75rem; color: var(--text-muted);">${dateStr}</td>
+                      <td style="padding: 0.5rem 0.75rem; font-weight: 600;">${ex.title}</td>
+                      <td style="padding: 0.5rem 0.75rem;">${ex.correctCount}/${ex.total}</td>
+                      <td style="padding: 0.5rem 0.75rem; font-weight: 700;">${ex.scorePercent}%</td>
+                      <td style="padding: 0.5rem 0.75rem;">
+                        <span class="tag ${ex.isPassed ? 'tag-green' : 'tag-red'}">
+                          ${ex.isPassed ? 'ĐẠT' : 'CHƯA ĐẠT'}
+                        </span>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+  },
+
+  startStudyChapter(chapterName) {
+    this.state.study.chapter = chapterName;
+    this.state.study.topic = 'all';
+    this.state.study.difficulty = 'all';
+    this.navigate('study', { chapter: chapterName });
+  },
+
+  startChapterExam(chapterName) {
+    this.generateAndStartExam({
+      count: 50,
+      mode: 'chapter',
+      chapter: chapterName,
+      title: `Thi thử chương ${chapterName}`
+    });
+  },
+
+  // ==========================================
+  // CHAPTER STUDY VIEW
+  // ==========================================
+  async loadChapterQuestions() {
+    const { chapter, topic, difficulty } = this.state.study;
+
+    // Populate chapter dropdown
+    const chapSelect = document.getElementById('study-chapter-select');
+    if (chapSelect && (chapSelect.children.length <= 1 || chapSelect.value !== chapter)) {
+      chapSelect.innerHTML = this.state.chapters.map(c => 
+        `<option value="${c.name}" ${c.name === chapter ? 'selected' : ''}>${c.name} (${c.totalQuestions} câu)</option>`
+      ).join('');
+      chapSelect.value = chapter;
+    }
+
+    // Populate topics dropdown
+    const currentChapData = this.state.chapters.find(c => c.name === chapter);
+    const topicSelect = document.getElementById('study-topic-select');
+    if (topicSelect && currentChapData) {
+      topicSelect.innerHTML = `<option value="all">Tất cả chủ đề (${currentChapData.topics.length})</option>` +
+        currentChapData.topics.map(t => `<option value="${t}" ${t === topic ? 'selected' : ''}>${t}</option>`).join('');
+      topicSelect.value = topic || 'all';
+    }
+
+    const diffSelect = document.getElementById('study-diff-select');
+    if (diffSelect) diffSelect.value = difficulty || 'all';
+
+    // Fetch questions from API or fallback to static question bank
+    try {
+      let questions = [];
+      const res = await API.getQuestions({
+        chapter,
+        topic: (topic && topic !== 'all') ? topic : undefined,
+        difficulty: (difficulty && difficulty !== 'all') ? difficulty : undefined,
+        limit: 500
+      }).catch(() => null);
+
+      if (res && res.questions && res.questions.length > 0) {
+        questions = res.questions;
+      } else {
+        // Fallback filter from local QUESTION_BANK
+        const allQ = this.getStaticQuestions();
+        questions = allQ.filter(q => q.chapter.toLowerCase() === chapter.toLowerCase());
+        if (topic && topic !== 'all') questions = questions.filter(q => q.topic === topic);
+        if (difficulty && difficulty !== 'all') questions = questions.filter(q => q.difficulty === difficulty);
+      }
+
+      this.state.study.questions = questions;
+      this.state.study.currentIndex = 0;
+      this.state.study.currentResult = null;
+      this.state.study.isFlipped = false;
+
+      this.renderStudyQuestion();
+    } catch (err) {
+      console.error('Error loading chapter questions:', err);
+    }
+  },
+
+  renderStudyQuestion() {
+    const { questions, currentIndex, currentResult, mode, isFlipped } = this.state.study;
+    const container = document.getElementById('study-question-container');
+    if (!container) return;
+
+    if (!questions || questions.length === 0) {
+      container.innerHTML = `
+        <div class="card-question">
+          <div class="empty-box">
+            <h4>Không có câu hỏi nào phù hợp với bộ lọc</h4>
+            <p style="font-size: 0.8rem; color: var(--text-muted);">Hãy thay đổi chủ đề hoặc độ khó để tiếp tục học.</p>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const q = questions[currentIndex];
+    const total = questions.length;
+
+    // Difficulty tag
+    let diffTag = '<span class="tag tag-amber">Trung bình</span>';
+    if (q.difficulty === 'Dễ') diffTag = '<span class="tag tag-green">Dễ</span>';
+    if (q.difficulty === 'Khó') diffTag = '<span class="tag tag-red">Khó</span>';
+
+    // Exhibit Images
+    const imagesHtml = (q.images && q.images.length > 0)
+      ? `<div class="exhibit-wrap">
+          ${q.images.map(img => `<img src="${img}" alt="Exhibit" class="exhibit-img" onclick="App.openLightbox('${img}')" title="Click để phóng to ảnh"/>`).join('')}
+         </div>`
+      : '';
+
+    // Options Stack
+    const optionsHtml = Object.keys(q.options).map(optKey => {
+      const optVal = q.options[optKey];
+      let rowClass = 'option-row';
+
+      if (currentResult) {
+        if (optKey === currentResult.correctAnswer) {
+          rowClass += ' active-correct';
+        } else if (optKey === currentResult.selectedAnswer && !currentResult.isCorrect) {
+          rowClass += ' active-incorrect';
+        }
+      } else if (mode === 'flashcard' && isFlipped) {
+        if (optKey === q.answer) {
+          rowClass += ' active-correct';
+        }
+      }
+
+      const disabled = currentResult ? 'disabled' : '';
+
+      return `
+        <button type="button" class="${rowClass}" ${disabled} onclick="App.handleStudyAnswer('${optKey}')">
+          <div class="opt-badge">${optKey}</div>
+          <div class="opt-text">${optVal}</div>
+        </button>
+      `;
+    }).join('');
+
+    // Explanation Box
+    let explanationHtml = '';
+    const shouldShowExplanation = currentResult || (mode === 'flashcard' && isFlipped);
+    if (shouldShowExplanation) {
+      const ansLetter = currentResult ? currentResult.correctAnswer : q.answer;
+      const expText = (currentResult ? currentResult.explanation : q.explanation) || 'Không có giải thích chi tiết cho câu hỏi này.';
+      explanationHtml = `
+        <div class="box-explanation">
+          <div class="box-explanation-title">
+            Đáp án đúng: <strong>${ansLetter}</strong>
+          </div>
+          <div class="box-explanation-content">${expText}</div>
+        </div>
+      `;
+    }
+
+    container.innerHTML = `
+      <div class="card-question">
+        <div class="question-header">
+          <div class="header-tags">
+            <span class="tag tag-blue">${q.chapter}</span>
+            <span class="tag tag-blue">Câu ${currentIndex + 1} / ${total}</span>
+            <span class="tag tag-blue">Gốc #${q.originalNum}</span>
+            ${diffTag}
+            ${q.wrongCount > 0 ? `<span class="tag tag-red">Sai ${q.wrongCount} lần</span>` : ''}
+          </div>
+          <div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.toggleBookmarkCurrentQuestion(${q.id})">
+              ${q.isBookmarked ? 'Đã lưu' : 'Đánh dấu'}
+            </button>
+          </div>
+        </div>
+
+        ${q.topic ? `<div class="question-topic">${q.topic}</div>` : ''}
+
+        <div class="question-body">${q.question}</div>
+
+        ${imagesHtml}
+
+        <div class="options-stack">
+          ${optionsHtml}
+        </div>
+
+        ${mode === 'flashcard' && !isFlipped ? `
+          <div style="text-align: center; margin: 0.75rem 0;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="App.flipFlashcard()">
+              Hiển thị đáp án (Space)
+            </button>
+          </div>
+        ` : ''}
+
+        ${explanationHtml}
+
+        <div class="question-toolbar">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.prevStudyQuestion()" ${currentIndex === 0 ? 'disabled' : ''}>
+            ← Câu trước
+          </button>
+          <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">
+            ${currentIndex + 1} / ${total}
+          </span>
+          <button type="button" class="btn btn-primary btn-sm" onclick="App.nextStudyQuestion()" ${currentIndex === total - 1 ? 'disabled' : ''}>
+            Câu sau →
+          </button>
+        </div>
+      </div>
+    `;
+  },
+
+  async handleStudyAnswer(selectedKey) {
+    if (this.state.study.currentResult) return;
+    const q = this.state.study.questions[this.state.study.currentIndex];
+    if (window.AudioManager) window.AudioManager.playClick();
+
+    try {
+      const result = await API.recordAnswer(q.id, selectedKey).catch(() => {
+        // Fallback local check
+        const isCorrect = selectedKey === q.answer;
+        const localWrong = JSON.parse(localStorage.getItem('local_wrong') || '{}');
+        const localHistory = JSON.parse(localStorage.getItem('local_history') || '{}');
+        localHistory[q.id] = { lastAnswer: selectedKey, isCorrect };
+        localStorage.setItem('local_history', JSON.stringify(localHistory));
+        if (!isCorrect) {
+          localWrong[q.id] = (localWrong[q.id] || 0) + 1;
+          localStorage.setItem('local_wrong', JSON.stringify(localWrong));
+        }
+        return {
+          questionId: q.id,
+          selectedAnswer: selectedKey,
+          isCorrect,
+          correctAnswer: q.answer,
+          explanation: q.explanation,
+          difficulty: q.difficulty
+        };
+      });
+
+      this.state.study.currentResult = result;
+
+      if (result.isCorrect) {
+        if (window.AudioManager) window.AudioManager.playCorrect();
+      } else {
+        if (window.AudioManager) window.AudioManager.playIncorrect();
+        q.wrongCount = (q.wrongCount || 0) + 1;
+      }
+
+      this.renderStudyQuestion();
+      this.updateBadges();
+    } catch (err) {
+      console.error('Answer submission error:', err);
+    }
+  },
+
+  flipFlashcard() {
+    this.state.study.isFlipped = true;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderStudyQuestion();
+  },
+
+  prevStudyQuestion() {
+    if (this.state.study.currentIndex > 0) {
+      this.state.study.currentIndex--;
+      this.state.study.currentResult = null;
+      this.state.study.isFlipped = false;
+      if (window.AudioManager) window.AudioManager.playClick();
+      this.renderStudyQuestion();
+    }
+  },
+
+  nextStudyQuestion() {
+    if (this.state.study.currentIndex < this.state.study.questions.length - 1) {
+      this.state.study.currentIndex++;
+      this.state.study.currentResult = null;
+      this.state.study.isFlipped = false;
+      if (window.AudioManager) window.AudioManager.playClick();
+      this.renderStudyQuestion();
+    }
+  },
+
+  async toggleBookmarkCurrentQuestion(questionId) {
+    try {
+      const res = await API.toggleBookmark(questionId).catch(() => {
+        const localBookmarks = JSON.parse(localStorage.getItem('local_bookmarks') || '{}');
+        const newState = !localBookmarks[questionId];
+        if (newState) localBookmarks[questionId] = true;
+        else delete localBookmarks[questionId];
+        localStorage.setItem('local_bookmarks', JSON.stringify(localBookmarks));
+        return { questionId, isBookmarked: newState };
+      });
+
+      const q = this.state.study.questions.find(item => item.id === questionId);
+      if (q) q.isBookmarked = res.isBookmarked;
+      this.showToast(res.isBookmarked ? 'Đã thêm vào mục Đã lưu' : 'Đã bỏ lưu');
+      this.renderStudyQuestion();
+      this.updateBadges();
+    } catch (err) {
+      console.error('Bookmark error:', err);
+    }
+  },
+
+  // ==========================================
+  // EXAM SETUP & MOCK EXAM VIEW
+  // ==========================================
+  renderExamSetup() {
+    const minutesSelect = document.getElementById('exam-minutes-select');
+    if (minutesSelect) minutesSelect.value = "90";
+  },
+
+  async startExamFromForm() {
+    const count = Number(document.getElementById('exam-count-select').value) || 100;
+    const mode = document.getElementById('exam-mode-select').value || 'balanced';
+    const minutes = Number(document.getElementById('exam-minutes-select').value) || 90;
+
+    let title = `Đề thi trắc nghiệm ${count} câu (${mode === 'balanced' ? 'Trộn chuẩn 9 chương' : 'Ngẫu nhiên'})`;
+    if (mode === 'wrong') title = `Đề thi ôn tập các câu hay sai (${count} câu)`;
+
+    await this.generateAndStartExam({ count, mode, timerMinutes: minutes, title });
+  },
+
+  async generateAndStartExam({ count = 100, mode = 'balanced', chapter = null, timerMinutes = 90, title = 'Đề thi 100 câu' }) {
+    try {
+      this.showToast('Đang tạo đề thi...');
+      let examData = await API.generateExam({ count, mode, chapter }).catch(() => null);
+
+      if (!examData || !examData.questions || examData.questions.length === 0) {
+        // Fallback local exam generation
+        const allQ = this.getStaticQuestions();
+        let pool = [];
+        if (mode === 'chapter' && chapter) {
+          pool = allQ.filter(q => q.chapter.toLowerCase() === chapter.toLowerCase());
+        } else {
+          pool = allQ;
+        }
+        // Shuffle
+        pool = [...pool].sort(() => Math.random() - 0.5).slice(0, count);
+        examData = {
+          examId: 'exam_' + Date.now(),
+          questions: pool.map((q, idx) => ({ ...q, examIndex: idx + 1 }))
+        };
+      }
+
+      this.state.exam = {
+        active: true,
+        examId: examData.examId,
+        title: title || `Đề thi ${examData.questions.length} câu`,
+        questions: examData.questions,
+        currentIndex: 0,
+        userAnswers: {},
+        flagged: {},
+        timerSeconds: timerMinutes * 60,
+        initialTimerSeconds: timerMinutes * 60,
+        timerInterval: null,
+        lastResult: null
+      };
+
+      this.startExamTimer();
+      this.navigate('exam');
+      this.showToast(`Bắt đầu làm bài! Gồm ${examData.questions.length} câu.`);
+    } catch (err) {
+      console.error('Exam generation failed:', err);
+    }
+  },
+
+  startExamTimer() {
+    this.clearExamTimer();
+    const updateTimerDisplay = () => {
+      const el = document.getElementById('exam-timer-display');
+      if (!el) return;
+
+      if (this.state.exam.timerSeconds <= 0) {
+        this.clearExamTimer();
+        alert('Hết giờ làm bài! Hệ thống tự động nộp bài.');
+        this.submitCurrentExam();
+        return;
+      }
+
+      this.state.exam.timerSeconds--;
+      const hrs = Math.floor(this.state.exam.timerSeconds / 3600);
+      const mins = Math.floor((this.state.exam.timerSeconds % 3600) / 60);
+      const secs = this.state.exam.timerSeconds % 60;
+
+      let timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+      if (hrs > 0) timeStr = `${hrs}:${timeStr}`;
+
+      el.textContent = timeStr;
+      if (this.state.exam.timerSeconds < 300) {
+        el.classList.add('clock-warning');
+      } else {
+        el.classList.remove('clock-warning');
+      }
+    };
+
+    updateTimerDisplay();
+    this.state.exam.timerInterval = setInterval(updateTimerDisplay, 1000);
+  },
+
+  clearExamTimer() {
+    if (this.state.exam.timerInterval) {
+      clearInterval(this.state.exam.timerInterval);
+      this.state.exam.timerInterval = null;
+    }
+  },
+
+  renderExamQuestion() {
+    const { questions, currentIndex, userAnswers, flagged, title } = this.state.exam;
+    if (!questions || questions.length === 0) return;
+
+    document.getElementById('exam-title-display').textContent = title;
+    const q = questions[currentIndex];
+    const total = questions.length;
+
+    this.renderExamPalette();
+
+    const container = document.getElementById('exam-question-container');
+    if (!container) return;
+
+    const imagesHtml = (q.images && q.images.length > 0)
+      ? `<div class="exhibit-wrap">
+          ${q.images.map(img => `<img src="${img}" alt="Exhibit" class="exhibit-img" onclick="App.openLightbox('${img}')"/>`).join('')}
+         </div>`
+      : '';
+
+    const selectedAns = userAnswers[q.id];
+    const optionsHtml = Object.keys(q.options).map(optKey => {
+      const isSelected = selectedAns === optKey;
+      return `
+        <button type="button" class="option-row ${isSelected ? 'is-selected' : ''}" onclick="App.selectExamAnswer('${optKey}')">
+          <div class="opt-badge">${optKey}</div>
+          <div class="opt-text">${q.options[optKey]}</div>
+        </button>
+      `;
+    }).join('');
+
+    const isFlagged = Boolean(flagged[q.id]);
+
+    container.innerHTML = `
+      <div class="card-question">
+        <div class="question-header">
+          <div class="header-tags">
+            <span class="tag tag-blue">${q.chapter}</span>
+            <span class="tag tag-blue">Câu ${currentIndex + 1} / ${total}</span>
+            <span class="tag tag-blue">Gốc #${q.originalNum}</span>
+            <span class="tag tag-amber">${q.difficulty}</span>
+          </div>
+          <div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.toggleFlagCurrentExamQuestion()">
+              ${isFlagged ? 'Bỏ cờ' : 'Đặt cờ'}
+            </button>
+          </div>
+        </div>
+
+        ${q.topic ? `<div class="question-topic">${q.topic}</div>` : ''}
+
+        <div class="question-body">${q.question}</div>
+
+        ${imagesHtml}
+
+        <div class="options-stack">
+          ${optionsHtml}
+        </div>
+
+        <div class="question-toolbar">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.prevExamQuestion()" ${currentIndex === 0 ? 'disabled' : ''}>
+            ← Câu trước
+          </button>
+          <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">
+            ${currentIndex + 1} / ${total}
+          </span>
+          <button type="button" class="btn btn-primary btn-sm" onclick="App.nextExamQuestion()" ${currentIndex === total - 1 ? 'disabled' : ''}>
+            Câu sau →
+          </button>
+        </div>
+      </div>
+    `;
+  },
+
+  renderExamPalette() {
+    const { questions, currentIndex, userAnswers, flagged } = this.state.exam;
+    const grid = document.getElementById('exam-palette-grid');
+    if (!grid) return;
+
+    grid.innerHTML = questions.map((q, idx) => {
+      const isAnswered = Boolean(userAnswers[q.id]);
+      const isCurrent = idx === currentIndex;
+      const isFlagged = Boolean(flagged[q.id]);
+
+      let classes = 'btn-palette';
+      if (isCurrent) classes += ' is-current';
+      if (isAnswered) classes += ' is-filled';
+      if (isFlagged) classes += ' is-flagged';
+
+      return `
+        <button type="button" class="${classes}" onclick="App.jumpToExamQuestion(${idx})">
+          ${idx + 1}
+        </button>
+      `;
+    }).join('');
+
+    const answeredCount = Object.keys(userAnswers).length;
+    const answeredEl = document.getElementById('exam-answered-count');
+    if (answeredEl) answeredEl.textContent = `${answeredCount} / ${questions.length}`;
+  },
+
+  selectExamAnswer(optKey) {
+    const q = this.state.exam.questions[this.state.exam.currentIndex];
+    this.state.exam.userAnswers[q.id] = optKey;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderExamQuestion();
+  },
+
+  toggleFlagCurrentExamQuestion() {
+    const q = this.state.exam.questions[this.state.exam.currentIndex];
+    this.state.exam.flagged[q.id] = !this.state.exam.flagged[q.id];
+    this.renderExamQuestion();
+  },
+
+  jumpToExamQuestion(idx) {
+    this.state.exam.currentIndex = idx;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderExamQuestion();
+  },
+
+  prevExamQuestion() {
+    if (this.state.exam.currentIndex > 0) {
+      this.state.exam.currentIndex--;
+      if (window.AudioManager) window.AudioManager.playClick();
+      this.renderExamQuestion();
+    }
+  },
+
+  nextExamQuestion() {
+    if (this.state.exam.currentIndex < this.state.exam.questions.length - 1) {
+      this.state.exam.currentIndex++;
+      if (window.AudioManager) window.AudioManager.playClick();
+      this.renderExamQuestion();
+    }
+  },
+
+  confirmSubmitExam() {
+    const { questions, userAnswers } = this.state.exam;
+    const answeredCount = Object.keys(userAnswers).length;
+    const unansweredCount = questions.length - answeredCount;
+
+    let msg = `Bạn đã trả lời ${answeredCount}/${questions.length} câu hỏi.`;
+    if (unansweredCount > 0) {
+      msg += `\nCòn ${unansweredCount} câu chưa làm. Bạn có chắc muốn nộp bài?`;
+    }
+
+    if (confirm(msg)) {
+      this.submitCurrentExam();
+    }
+  },
+
+  async submitCurrentExam() {
+    this.clearExamTimer();
+    const { examId, userAnswers, title, initialTimerSeconds, timerSeconds } = this.state.exam;
+    const timeSpent = Math.max(0, initialTimerSeconds - timerSeconds);
+
+    try {
+      this.showToast('Đang chấm điểm...');
+      let result = await API.submitExam({
+        examId,
+        timeSpentSeconds: timeSpent,
+        userAnswers,
+        title
+      }).catch(() => null);
+
+      if (!result) {
+        // Fallback local grade
+        const details = this.state.exam.questions.map(q => {
+          const selected = (userAnswers[q.id] || '').trim().toUpperCase();
+          const isCorrect = selected === q.answer.trim().toUpperCase();
+          return {
+            ...q,
+            selectedAnswer: selected,
+            correctAnswer: q.answer,
+            isCorrect,
+            isUnanswered: !selected
+          };
+        });
+        const correctCount = details.filter(d => d.isCorrect).length;
+        const total = details.length;
+        const scorePercent = Math.round((correctCount / total) * 100);
+        result = {
+          examId,
+          title,
+          timeSpentSeconds: timeSpent,
+          total,
+          correctCount,
+          incorrectCount: total - correctCount,
+          unansweredCount: details.filter(d => d.isUnanswered).length,
+          scorePercent,
+          isPassed: scorePercent >= 70,
+          details
+        };
+      }
+
+      this.state.exam.active = false;
+      this.state.exam.lastResult = result;
+      this.navigate('exam-result');
+      await this.refreshGlobalData();
+    } catch (err) {
+      console.error('Submit exam failed:', err);
+    }
+  },
+
+  // ==========================================
+  // EXAM RESULT VIEW
+  // ==========================================
+  renderExamResult() {
+    const res = this.state.exam.lastResult;
+    if (!res) {
+      this.navigate('dashboard');
+      return;
+    }
+
+    const mins = Math.floor(res.timeSpentSeconds / 60);
+    const secs = res.timeSpentSeconds % 60;
+
+    const badgeEl = document.getElementById('res-badge');
+    if (badgeEl) {
+      badgeEl.className = `tag ${res.isPassed ? 'tag-green' : 'tag-red'}`;
+      badgeEl.textContent = res.isPassed ? 'ĐẠT KẾT QUẢ' : 'CHƯA ĐẠT';
+    }
+
+    const scoreEl = document.getElementById('res-score');
+    if (scoreEl) {
+      scoreEl.innerHTML = `${res.correctCount} <span>/ ${res.total} (${res.scorePercent}%)</span>`;
+    }
+
+    const msgEl = document.getElementById('res-message');
+    if (msgEl) {
+      msgEl.textContent = res.isPassed
+        ? 'Xuất sắc! Bạn đã đạt yêu cầu chuẩn của kỳ thi chuyên sâu.'
+        : 'Bạn chưa đạt điểm sàn 70%. Hãy xem lại các câu sai để rút kinh nghiệm.';
+    }
+
+    document.getElementById('res-correct-count').textContent = res.correctCount;
+    document.getElementById('res-wrong-count').textContent = res.incorrectCount;
+    document.getElementById('res-unanswered-count').textContent = res.unansweredCount;
+    document.getElementById('res-time-spent').textContent = `${mins}p ${secs}s`;
+
+    this.renderResultReview('all');
+  },
+
+  renderResultReview(filterMode) {
+    const res = this.state.exam.lastResult;
+    if (!res) return;
+
+    const container = document.getElementById('result-review-list');
+    if (!container) return;
+
+    let list = res.details;
+    if (filterMode === 'wrong') {
+      list = res.details.filter(d => !d.isCorrect);
+    } else if (filterMode === 'correct') {
+      list = res.details.filter(d => d.isCorrect);
+    }
+
+    document.querySelectorAll('.result-filter-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.filter === filterMode);
+    });
+
+    if (list.length === 0) {
+      container.innerHTML = `<div class="card-question"><div class="empty-box"><h4>Không có câu hỏi nào</h4></div></div>`;
+      return;
+    }
+
+    container.innerHTML = list.map(d => {
+      const isCorrect = d.isCorrect;
+      const isUnanswered = d.isUnanswered;
+
+      let statusTag = '<span class="tag tag-green">Đúng</span>';
+      if (isUnanswered) statusTag = '<span class="tag tag-amber">Chưa làm</span>';
+      else if (!isCorrect) statusTag = '<span class="tag tag-red">Sai</span>';
+
+      const imagesHtml = (d.images && d.images.length > 0)
+        ? `<div class="exhibit-wrap">
+            ${d.images.map(img => `<img src="${img}" alt="Exhibit" class="exhibit-img" onclick="App.openLightbox('${img}')"/>`).join('')}
+           </div>`
+        : '';
+
+      const optionsHtml = Object.keys(d.options).map(optKey => {
+        let optClass = 'option-row';
+        if (optKey === d.correctAnswer) optClass += ' active-correct';
+        if (optKey === d.selectedAnswer && !d.isCorrect) optClass += ' active-incorrect';
+
+        return `
+          <div class="${optClass}" style="pointer-events: none;">
+            <div class="opt-badge">${optKey}</div>
+            <div class="opt-text">${d.options[optKey]} ${optKey === d.correctAnswer ? '✔' : ''}</div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="card-question" style="margin-bottom: 0.85rem; border-left: 3px solid ${isCorrect ? 'var(--color-success)' : 'var(--color-error)'};">
+          <div class="question-header">
+            <div class="header-tags">
+              <span class="tag tag-blue">${d.chapter}</span>
+              ${statusTag}
+              <span class="tag tag-amber">${d.difficulty}</span>
+            </div>
+            <span style="font-size: 0.775rem; color: var(--text-muted);">
+              Bạn chọn: <strong>${d.selectedAnswer || 'Bỏ qua'}</strong> | Đúng: <strong>${d.correctAnswer}</strong>
+            </span>
+          </div>
+
+          ${d.topic ? `<div class="question-topic">${d.topic}</div>` : ''}
+
+          <div class="question-body">${d.question}</div>
+
+          ${imagesHtml}
+
+          <div class="options-stack">
+            ${optionsHtml}
+          </div>
+
+          <div class="box-explanation">
+            <div class="box-explanation-title">Giải thích</div>
+            <div class="box-explanation-content">${d.explanation || 'Không có giải thích chi tiết.'}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  },
+
+  // ==========================================
+  // WRONG QUESTIONS BANK VIEW
+  // ==========================================
+  async loadWrongQuestions() {
+    try {
+      const chapter = this.state.wrongBank.chapter;
+      let questions = [];
+
+      const res = await API.getWrongQuestions({
+        chapter: chapter === 'all' ? undefined : chapter,
+        limit: 100
+      }).catch(() => null);
+
+      if (res && res.questions) {
+        questions = res.questions;
+      } else {
+        const localWrong = JSON.parse(localStorage.getItem('local_wrong') || '{}');
+        const allQ = this.getStaticQuestions();
+        const wrongIds = new Set(Object.keys(localWrong).map(Number));
+        questions = allQ.filter(q => wrongIds.has(q.id)).map(q => ({
+          ...q,
+          wrongCount: localWrong[q.id] || 1
+        }));
+      }
+
+      this.state.wrongBank.questions = questions;
+      this.renderWrongQuestionsList();
+    } catch (err) {
+      console.error('Error loading wrong questions:', err);
+    }
+  },
+
+  renderWrongQuestionsList() {
+    const container = document.getElementById('wrong-questions-list');
+    if (!container) return;
+
+    const list = this.state.wrongBank.questions;
+    document.getElementById('wrong-count-header').textContent = `${list.length} câu`;
+
+    if (list.length === 0) {
+      container.innerHTML = `
+        <div class="card-question">
+          <div class="empty-box">
+            <h4>Không có câu hỏi hay sai nào</h4>
+            <p style="font-size: 0.8rem; color: var(--text-muted);">Bạn chưa trả lời sai câu nào hoặc đã hoàn thành ôn tập tất cả các câu sai.</p>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = list.map(q => {
+      return `
+        <div class="card-question" style="margin-bottom: 0.85rem;">
+          <div class="question-header">
+            <div class="header-tags">
+              <span class="tag tag-red">Sai ${q.wrongCount || 1} lần</span>
+              <span class="tag tag-blue">${q.chapter}</span>
+              <span class="tag tag-amber">${q.difficulty}</span>
+              <span class="tag tag-blue">Gốc #${q.originalNum}</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.masterWrongQuestion(${q.id})">
+              Đã thuộc
+            </button>
+          </div>
+
+          <div class="question-body">${q.question}</div>
+
+          <div class="options-stack">
+            ${Object.keys(q.options).map(k => `
+              <div class="option-row ${k === q.answer ? 'active-correct' : ''}" style="pointer-events: none;">
+                <div class="opt-badge">${k}</div>
+                <div class="opt-text">${q.options[k]} ${k === q.answer ? '✔' : ''}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          ${q.explanation ? `
+            <div class="box-explanation">
+              <div class="box-explanation-title">Giải thích</div>
+              <div class="box-explanation-content">${q.explanation}</div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+  },
+
+  async masterWrongQuestion(questionId) {
+    try {
+      await API.removeWrongQuestion(questionId).catch(() => {
+        const localWrong = JSON.parse(localStorage.getItem('local_wrong') || '{}');
+        delete localWrong[questionId];
+        localStorage.setItem('local_wrong', JSON.stringify(localWrong));
+      });
+      this.showToast('Đã đánh dấu đã thuộc');
+      await this.refreshGlobalData();
+      await this.loadWrongQuestions();
+    } catch (err) {
+      console.error('Error mastering question:', err);
+    }
+  },
+
+  startPracticeWrongQuestions() {
+    if (this.state.wrongBank.questions.length === 0) {
+      this.showToast('Không có câu hỏi sai nào');
+      return;
+    }
+    this.generateAndStartExam({
+      count: Math.min(100, this.state.wrongBank.questions.length),
+      mode: 'wrong',
+      title: 'Luyện tập các câu hay sai'
+    });
+  },
+
+  // ==========================================
+  // BOOKMARKS VIEW
+  // ==========================================
+  async loadBookmarks() {
+    try {
+      let questions = [];
+      const res = await API.getBookmarks({ limit: 100 }).catch(() => null);
+
+      if (res && res.questions) {
+        questions = res.questions;
+      } else {
+        const localBookmarks = JSON.parse(localStorage.getItem('local_bookmarks') || '{}');
+        const allQ = this.getStaticQuestions();
+        const bSet = new Set(Object.keys(localBookmarks).map(Number));
+        questions = allQ.filter(q => bSet.has(q.id));
+      }
+
+      this.state.bookmarks.questions = questions;
+      this.renderBookmarksList();
+    } catch (err) {
+      console.error('Error loading bookmarks:', err);
+    }
+  },
+
+  renderBookmarksList() {
+    const container = document.getElementById('bookmarks-list');
+    if (!container) return;
+
+    const list = this.state.bookmarks.questions;
+    document.getElementById('bookmarks-count-header').textContent = `${list.length} câu`;
+
+    if (list.length === 0) {
+      container.innerHTML = `
+        <div class="card-question">
+          <div class="empty-box">
+            <h4>Chưa có câu hỏi nào được lưu</h4>
+            <p style="font-size: 0.8rem; color: var(--text-muted);">Bạn có thể đánh dấu lưu các câu hỏi quan trọng trong lúc học.</p>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = list.map(q => {
+      return `
+        <div class="card-question" style="margin-bottom: 0.85rem;">
+          <div class="question-header">
+            <div class="header-tags">
+              <span class="tag tag-blue">${q.chapter}</span>
+              <span class="tag tag-amber">${q.difficulty}</span>
+              <span class="tag tag-blue">Gốc #${q.originalNum}</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.removeBookmark(${q.id})">
+              Bỏ lưu
+            </button>
+          </div>
+
+          <div class="question-body">${q.question}</div>
+
+          <div class="options-stack">
+            ${Object.keys(q.options).map(k => `
+              <div class="option-row ${k === q.answer ? 'active-correct' : ''}" style="pointer-events: none;">
+                <div class="opt-badge">${k}</div>
+                <div class="opt-text">${q.options[k]} ${k === q.answer ? '✔' : ''}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          ${q.explanation ? `
+            <div class="box-explanation">
+              <div class="box-explanation-title">Giải thích</div>
+              <div class="box-explanation-content">${q.explanation}</div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+  },
+
+  async removeBookmark(questionId) {
+    try {
+      await API.toggleBookmark(questionId).catch(() => {
+        const localBookmarks = JSON.parse(localStorage.getItem('local_bookmarks') || '{}');
+        delete localBookmarks[questionId];
+        localStorage.setItem('local_bookmarks', JSON.stringify(localBookmarks));
+      });
+      this.showToast('Đã bỏ lưu câu hỏi');
+      await this.refreshGlobalData();
+      await this.loadBookmarks();
+    } catch (err) {
+      console.error('Bookmark remove error:', err);
+    }
+  },
+
+  // ==========================================
+  // SEARCH VIEW
+  // ==========================================
+  renderSearch() {
+    const chapSelect = document.getElementById('search-chapter-select');
+    if (chapSelect && chapSelect.children.length <= 1) {
+      chapSelect.innerHTML = `<option value="all">Tất cả các chương</option>` +
+        this.state.chapters.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+    }
+    this.executeSearch();
+  },
+
+  async executeSearch() {
+    const query = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+    const chapter = document.getElementById('search-chapter-select')?.value || 'all';
+    const difficulty = document.getElementById('search-diff-select')?.value || 'all';
+
+    try {
+      let questions = [];
+      const res = await API.getQuestions({
+        search: query,
+        chapter: chapter === 'all' ? undefined : chapter,
+        difficulty: difficulty === 'all' ? undefined : difficulty,
+        limit: 50
+      }).catch(() => null);
+
+      if (res && res.questions) {
+        questions = res.questions;
+      } else {
+        const allQ = this.getStaticQuestions();
+        questions = allQ.filter(q => {
+          if (chapter !== 'all' && q.chapter.toLowerCase() !== chapter.toLowerCase()) return false;
+          if (difficulty !== 'all' && q.difficulty !== difficulty) return false;
+          if (!query) return true;
+          return q.question.toLowerCase().includes(query) ||
+            (q.topic && q.topic.toLowerCase().includes(query)) ||
+            (q.explanation && q.explanation.toLowerCase().includes(query));
+        }).slice(0, 50);
+      }
+
+      this.state.search.questions = questions;
+      const countEl = document.getElementById('search-count-header');
+      if (countEl) countEl.textContent = `${questions.length} câu`;
+
+      const container = document.getElementById('search-results-list');
+      if (!container) return;
+
+      if (questions.length === 0) {
+        container.innerHTML = `
+          <div class="card-question">
+            <div class="empty-box">
+              <h4>Không tìm thấy câu hỏi phù hợp</h4>
+              <p style="font-size: 0.8rem; color: var(--text-muted);">Hãy thử từ khóa khác (ví dụ: VLAN, Snort, Wireshark...)</p>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = questions.map(q => {
+        return `
+          <div class="card-question" style="margin-bottom: 0.85rem;">
+            <div class="question-header">
+              <div class="header-tags">
+                <span class="tag tag-blue">${q.chapter}</span>
+                <span class="tag tag-amber">${q.difficulty}</span>
+                <span class="tag tag-blue">Gốc #${q.originalNum}</span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.toggleBookmarkCurrentQuestion(${q.id})">
+                ${q.isBookmarked ? 'Đã lưu' : 'Đánh dấu'}
+              </button>
+            </div>
+
+            <div class="question-body">${q.question}</div>
+
+            <div class="options-stack">
+              ${Object.keys(q.options).map(k => `
+                <div class="option-row ${k === q.answer ? 'active-correct' : ''}" style="pointer-events: none;">
+                  <div class="opt-badge">${k}</div>
+                  <div class="opt-text">${q.options[k]} ${k === q.answer ? '✔' : ''}</div>
+                </div>
+              `).join('')}
+            </div>
+
+            ${q.explanation ? `
+              <div class="box-explanation">
+                <div class="box-explanation-title">Giải thích</div>
+                <div class="box-explanation-content">${q.explanation}</div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    } catch (err) {
+      console.error('Search error:', err);
+    }
+  },
+
+  // Reset all data
+  async resetAllUserData() {
+    if (confirm('CẢNH BÁO: Thao tác này sẽ xóa toàn bộ tiến độ học và các câu hay sai. Bạn có chắc muốn làm lại từ đầu?')) {
+      await API.resetData().catch(() => null);
+      localStorage.removeItem('local_wrong');
+      localStorage.removeItem('local_bookmarks');
+      localStorage.removeItem('local_history');
+      localStorage.removeItem('local_exams');
+      this.showToast('Đã đặt lại toàn bộ tiến độ');
+      await this.refreshGlobalData();
+      this.navigate('dashboard');
+    }
+  },
+
+  // Global event bindings
+  bindEvents() {
+    // Nav items
+    document.querySelectorAll('[data-nav]').forEach(el => {
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        const view = el.dataset.nav;
+        this.navigate(view);
+      });
+    });
+
+    // Theme & Audio buttons
+    document.getElementById('btn-toggle-theme')?.addEventListener('click', () => this.toggleTheme());
+    document.getElementById('btn-toggle-sound')?.addEventListener('click', () => this.toggleSound());
+
+    // Lightbox modal close
+    document.getElementById('lightbox-modal')?.addEventListener('click', () => this.closeLightbox());
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+
+      if (this.state.currentView === 'study') {
+        if (e.key === 'ArrowLeft') this.prevStudyQuestion();
+        if (e.key === 'ArrowRight') this.nextStudyQuestion();
+        if (e.key === ' ' || e.code === 'Space') {
+          e.preventDefault();
+          this.flipFlashcard();
+        }
+        if (['1', 'a', 'A'].includes(e.key)) this.handleStudyAnswer('A');
+        if (['2', 'b', 'B'].includes(e.key)) this.handleStudyAnswer('B');
+        if (['3', 'c', 'C'].includes(e.key)) this.handleStudyAnswer('C');
+        if (['4', 'd', 'D'].includes(e.key)) this.handleStudyAnswer('D');
+      } else if (this.state.currentView === 'exam' && this.state.exam.active) {
+        if (e.key === 'ArrowLeft') this.prevExamQuestion();
+        if (e.key === 'ArrowRight') this.nextExamQuestion();
+        if (['1', 'a', 'A'].includes(e.key)) this.selectExamAnswer('A');
+        if (['2', 'b', 'B'].includes(e.key)) this.selectExamAnswer('B');
+        if (['3', 'c', 'C'].includes(e.key)) this.selectExamAnswer('C');
+        if (['4', 'd', 'D'].includes(e.key)) this.selectExamAnswer('D');
+      }
+    });
+
+    // Study filter change events
+    document.getElementById('study-chapter-select')?.addEventListener('change', (e) => {
+      this.state.study.chapter = e.target.value;
+      this.state.study.topic = 'all';
+      this.loadChapterQuestions();
+    });
+    document.getElementById('study-topic-select')?.addEventListener('change', (e) => {
+      this.state.study.topic = e.target.value;
+      this.loadChapterQuestions();
+    });
+    document.getElementById('study-diff-select')?.addEventListener('change', (e) => {
+      this.state.study.difficulty = e.target.value;
+      this.loadChapterQuestions();
+    });
+    document.getElementById('study-mode-select')?.addEventListener('change', (e) => {
+      this.state.study.mode = e.target.value;
+      this.state.study.currentResult = null;
+      this.state.study.isFlipped = false;
+      this.renderStudyQuestion();
+    });
+
+    // Wrong bank chapter filter
+    document.getElementById('wrong-chapter-select')?.addEventListener('change', (e) => {
+      this.state.wrongBank.chapter = e.target.value;
+      this.loadWrongQuestions();
+    });
+
+    // Search input
+    let searchDebounce;
+    document.getElementById('search-input')?.addEventListener('input', () => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => this.executeSearch(), 250);
+    });
+    document.getElementById('search-chapter-select')?.addEventListener('change', () => this.executeSearch());
+    document.getElementById('search-diff-select')?.addEventListener('change', () => this.executeSearch());
+
+    // Global click delegation for data-action buttons
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      e.preventDefault();
+      const action = btn.dataset.action;
+      const chapter = btn.dataset.chapter;
+      if (action === 'study-chapter') {
+        window.App.startStudyChapter(chapter);
+      } else if (action === 'exam-chapter') {
+        window.App.startChapterExam(chapter);
+      }
+    });
+  }
+};
+
+const App = window.App;
+
+// Start app on DOM load
+document.addEventListener('DOMContentLoaded', () => {
+  window.App.init();
+});
