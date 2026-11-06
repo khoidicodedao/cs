@@ -75,6 +75,23 @@ window.App = {
     return window.QUESTION_BANK || [];
   },
 
+  enrichQuestionsWithTips(list = []) {
+    const bank = this.getStaticQuestions();
+    if (!bank.length) return list;
+    const map = new Map(bank.map(item => [item.id, item]));
+    return list.map(q => {
+      const staticQ = map.get(q.id);
+      if (staticQ) {
+        return {
+          ...q,
+          explanation: staticQ.explanation || q.explanation || '',
+          tip: staticQ.tip || q.tip || ''
+        };
+      }
+      return q;
+    });
+  },
+
   async refreshGlobalData() {
     try {
       const [stats, chapters] = await Promise.all([
@@ -281,6 +298,42 @@ window.App = {
     if (modal) modal.classList.remove('active');
   },
 
+  formatRichText(text) {
+    if (!text) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+  },
+
+  renderKnowledgeBoxes({ answer, explanation, tip, onlyTip = false }) {
+    let html = '';
+    if (tip) {
+      html += `
+        <div class="box-mnemonic">
+          <div class="box-mnemonic-title">
+            <span>💡</span> Câu thần chú nhớ nhanh trong phòng thi
+          </div>
+          <div class="box-mnemonic-content">${this.formatRichText(tip)}</div>
+        </div>
+      `;
+    }
+    if (!onlyTip && (explanation || answer)) {
+      const expFormatted = this.formatRichText(explanation || 'Không có giải thích chi tiết.');
+      html += `
+        <div class="box-explanation">
+          <div class="box-explanation-title">
+            <span>🧠</span> Phương pháp suy luận & Loại trừ ${answer ? `— Đáp án đúng: <strong>${answer}</strong>` : ''}
+          </div>
+          <div class="box-explanation-content">${expFormatted}</div>
+        </div>
+      `;
+    }
+    return html;
+  },
+
   // ==========================================
   // DASHBOARD VIEW
   // ==========================================
@@ -445,10 +498,11 @@ window.App = {
         if (difficulty && difficulty !== 'all') questions = questions.filter(q => q.difficulty === difficulty);
       }
 
-      this.state.study.questions = questions;
+      this.state.study.questions = this.enrichQuestionsWithTips(questions);
       this.state.study.currentIndex = 0;
       this.state.study.currentResult = null;
       this.state.study.isFlipped = false;
+      this.state.study.showTip = false;
 
       this.renderStudyQuestion();
     } catch (err) {
@@ -457,7 +511,7 @@ window.App = {
   },
 
   renderStudyQuestion() {
-    const { questions, currentIndex, currentResult, mode, isFlipped } = this.state.study;
+    const { questions, currentIndex, currentResult, mode, isFlipped, showTip } = this.state.study;
     const container = document.getElementById('study-question-container');
     if (!container) return;
 
@@ -515,20 +569,24 @@ window.App = {
       `;
     }).join('');
 
-    // Explanation Box
+    // Explanation & Mnemonic Boxes
     let explanationHtml = '';
-    const shouldShowExplanation = currentResult || (mode === 'flashcard' && isFlipped);
-    if (shouldShowExplanation) {
+    const shouldShowFull = currentResult || (mode === 'flashcard' && isFlipped);
+    if (shouldShowFull) {
       const ansLetter = currentResult ? currentResult.correctAnswer : q.answer;
-      const expText = (currentResult ? currentResult.explanation : q.explanation) || 'Không có giải thích chi tiết cho câu hỏi này.';
-      explanationHtml = `
-        <div class="box-explanation">
-          <div class="box-explanation-title">
-            Đáp án đúng: <strong>${ansLetter}</strong>
-          </div>
-          <div class="box-explanation-content">${expText}</div>
-        </div>
-      `;
+      const expText = (currentResult && currentResult.explanation) ? currentResult.explanation : q.explanation;
+      const tipText = (currentResult && currentResult.tip) ? currentResult.tip : q.tip;
+      explanationHtml = this.renderKnowledgeBoxes({
+        answer: ansLetter,
+        explanation: expText,
+        tip: tipText,
+        onlyTip: false
+      });
+    } else if (showTip && q.tip) {
+      explanationHtml = this.renderKnowledgeBoxes({
+        tip: q.tip,
+        onlyTip: true
+      });
     }
 
     container.innerHTML = `
@@ -541,7 +599,12 @@ window.App = {
             ${diffTag}
             ${q.wrongCount > 0 ? `<span class="tag tag-red">Sai ${q.wrongCount} lần</span>` : ''}
           </div>
-          <div>
+          <div style="display: flex; gap: 0.4rem;">
+            ${!shouldShowFull ? `
+              <button type="button" class="btn btn-sm btn-tip" onclick="App.toggleStudyTip()">
+                💡 ${showTip ? 'Ẩn mẹo nhớ' : 'Mẹo nhớ nhanh'}
+              </button>
+            ` : ''}
             <button type="button" class="btn btn-secondary btn-sm" onclick="App.toggleBookmarkCurrentQuestion(${q.id})">
               ${q.isBookmarked ? 'Đã lưu' : 'Đánh dấu'}
             </button>
@@ -561,7 +624,7 @@ window.App = {
         ${mode === 'flashcard' && !isFlipped ? `
           <div style="text-align: center; margin: 0.75rem 0;">
             <button type="button" class="btn btn-primary btn-sm" onclick="App.flipFlashcard()">
-              Hiển thị đáp án (Space)
+              Hiển thị đáp án & Mẹo suy luận (Space)
             </button>
           </div>
         ` : ''}
@@ -581,6 +644,12 @@ window.App = {
         </div>
       </div>
     `;
+  },
+
+  toggleStudyTip() {
+    this.state.study.showTip = !this.state.study.showTip;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderStudyQuestion();
   },
 
   async handleStudyAnswer(selectedKey) {
@@ -606,10 +675,13 @@ window.App = {
           isCorrect,
           correctAnswer: q.answer,
           explanation: q.explanation,
+          tip: q.tip,
           difficulty: q.difficulty
         };
       });
 
+      result.explanation = q.explanation || result.explanation;
+      result.tip = q.tip || result.tip;
       this.state.study.currentResult = result;
 
       if (result.isCorrect) {
@@ -637,6 +709,7 @@ window.App = {
       this.state.study.currentIndex--;
       this.state.study.currentResult = null;
       this.state.study.isFlipped = false;
+      this.state.study.showTip = false;
       if (window.AudioManager) window.AudioManager.playClick();
       this.renderStudyQuestion();
     }
@@ -647,6 +720,7 @@ window.App = {
       this.state.study.currentIndex++;
       this.state.study.currentResult = null;
       this.state.study.isFlipped = false;
+      this.state.study.showTip = false;
       if (window.AudioManager) window.AudioManager.playClick();
       this.renderStudyQuestion();
     }
@@ -1025,11 +1099,11 @@ window.App = {
     const container = document.getElementById('result-review-list');
     if (!container) return;
 
-    let list = res.details;
+    let list = this.enrichQuestionsWithTips(res.details);
     if (filterMode === 'wrong') {
-      list = res.details.filter(d => !d.isCorrect);
+      list = list.filter(d => !d.isCorrect);
     } else if (filterMode === 'correct') {
-      list = res.details.filter(d => d.isCorrect);
+      list = list.filter(d => d.isCorrect);
     }
 
     document.querySelectorAll('.result-filter-btn').forEach(btn => {
@@ -1091,10 +1165,11 @@ window.App = {
             ${optionsHtml}
           </div>
 
-          <div class="box-explanation">
-            <div class="box-explanation-title">Giải thích</div>
-            <div class="box-explanation-content">${d.explanation || 'Không có giải thích chi tiết.'}</div>
-          </div>
+          ${this.renderKnowledgeBoxes({
+            answer: d.correctAnswer,
+            explanation: d.explanation,
+            tip: d.tip
+          })}
         </div>
       `;
     }).join('');
@@ -1125,7 +1200,7 @@ window.App = {
         }));
       }
 
-      this.state.wrongBank.questions = questions;
+      this.state.wrongBank.questions = this.enrichQuestionsWithTips(questions);
       this.renderWrongQuestionsList();
     } catch (err) {
       console.error('Error loading wrong questions:', err);
@@ -1177,12 +1252,11 @@ window.App = {
             `).join('')}
           </div>
 
-          ${q.explanation ? `
-            <div class="box-explanation">
-              <div class="box-explanation-title">Giải thích</div>
-              <div class="box-explanation-content">${q.explanation}</div>
-            </div>
-          ` : ''}
+          ${this.renderKnowledgeBoxes({
+            answer: q.answer,
+            explanation: q.explanation,
+            tip: q.tip
+          })}
         </div>
       `;
     }).join('');
@@ -1232,7 +1306,7 @@ window.App = {
         questions = allQ.filter(q => bSet.has(q.id));
       }
 
-      this.state.bookmarks.questions = questions;
+      this.state.bookmarks.questions = this.enrichQuestionsWithTips(questions);
       this.renderBookmarksList();
     } catch (err) {
       console.error('Error loading bookmarks:', err);
@@ -1283,12 +1357,11 @@ window.App = {
             `).join('')}
           </div>
 
-          ${q.explanation ? `
-            <div class="box-explanation">
-              <div class="box-explanation-title">Giải thích</div>
-              <div class="box-explanation-content">${q.explanation}</div>
-            </div>
-          ` : ''}
+          ${this.renderKnowledgeBoxes({
+            answer: q.answer,
+            explanation: q.explanation,
+            tip: q.tip
+          })}
         </div>
       `;
     }).join('');
@@ -1345,10 +1418,12 @@ window.App = {
           if (!query) return true;
           return q.question.toLowerCase().includes(query) ||
             (q.topic && q.topic.toLowerCase().includes(query)) ||
-            (q.explanation && q.explanation.toLowerCase().includes(query));
+            (q.explanation && q.explanation.toLowerCase().includes(query)) ||
+            (q.tip && q.tip.toLowerCase().includes(query));
         }).slice(0, 50);
       }
 
+      questions = this.enrichQuestionsWithTips(questions);
       this.state.search.questions = questions;
       const countEl = document.getElementById('search-count-header');
       if (countEl) countEl.textContent = `${questions.length} câu`;
@@ -1393,12 +1468,11 @@ window.App = {
               `).join('')}
             </div>
 
-            ${q.explanation ? `
-              <div class="box-explanation">
-                <div class="box-explanation-title">Giải thích</div>
-                <div class="box-explanation-content">${q.explanation}</div>
-              </div>
-            ` : ''}
+            ${this.renderKnowledgeBoxes({
+              answer: q.answer,
+              explanation: q.explanation,
+              tip: q.tip
+            })}
           </div>
         `;
       }).join('');
@@ -1454,6 +1528,7 @@ window.App = {
         if (['2', 'b', 'B'].includes(e.key)) this.handleStudyAnswer('B');
         if (['3', 'c', 'C'].includes(e.key)) this.handleStudyAnswer('C');
         if (['4', 'd', 'D'].includes(e.key)) this.handleStudyAnswer('D');
+        if (['m', 'M'].includes(e.key)) this.toggleStudyTip();
       } else if (this.state.currentView === 'exam' && this.state.exam.active) {
         if (e.key === 'ArrowLeft') this.prevExamQuestion();
         if (e.key === 'ArrowRight') this.nextExamQuestion();

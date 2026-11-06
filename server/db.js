@@ -12,11 +12,23 @@ if (!fs.existsSync(DATA_DIR)) {
 
 // Load questions
 let questions = [];
-if (fs.existsSync(QUESTIONS_FILE)) {
-  questions = JSON.parse(fs.readFileSync(QUESTIONS_FILE, 'utf8'));
-} else {
-  console.warn('questions.json not found in data directory.');
+let questionsMtime = 0;
+
+function reloadQuestionsIfNeeded() {
+  try {
+    if (fs.existsSync(QUESTIONS_FILE)) {
+      const stat = fs.statSync(QUESTIONS_FILE);
+      if (stat.mtimeMs !== questionsMtime) {
+        questions = JSON.parse(fs.readFileSync(QUESTIONS_FILE, 'utf8'));
+        questionsMtime = stat.mtimeMs;
+      }
+    }
+  } catch (e) {
+    console.error('Error reloading questions.json:', e);
+  }
 }
+
+reloadQuestionsIfNeeded();
 
 // Helper to load user data safely
 function loadUserData() {
@@ -74,6 +86,7 @@ function shuffle(array) {
 const DB = {
   // Get all questions (optionally filter)
   getQuestions({ chapter, topic, difficulty, search, page = 1, limit = 20, ids = null } = {}) {
+    reloadQuestionsIfNeeded();
     let result = questions;
 
     if (ids && Array.isArray(ids)) {
@@ -99,6 +112,7 @@ const DB = {
         if (q.question.toLowerCase().includes(qLower)) return true;
         if (q.topic.toLowerCase().includes(qLower)) return true;
         if (q.explanation && q.explanation.toLowerCase().includes(qLower)) return true;
+        if (q.tip && q.tip.toLowerCase().includes(qLower)) return true;
         for (const optKey in q.options) {
           if (q.options[optKey].toLowerCase().includes(qLower)) return true;
         }
@@ -231,6 +245,7 @@ const DB = {
       isCorrect,
       correctAnswer: q.answer,
       explanation: q.explanation,
+      tip: q.tip || '',
       difficulty: q.difficulty,
       wrongCount: userData.wrongQuestions[q.id]?.wrongCount || 0,
       correctStreak: userData.wrongQuestions[q.id]?.correctStreak || 0
@@ -427,6 +442,7 @@ const DB = {
         isCorrect,
         isUnanswered,
         explanation: q.explanation,
+        tip: q.tip || '',
         difficulty: q.difficulty
       });
     }
