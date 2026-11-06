@@ -12,11 +12,14 @@ window.App = {
       chapter: 'CCNA',
       topic: 'all',
       difficulty: 'all',
-      mode: 'practice', // 'practice' or 'flashcard'
+      priority: 'smart_order', // 'smart_order' (Khó trước -> Dài sau), 'hard', 'longest', 'original'
+      mode: 'practice', // 'practice', 'memorize', 'list', 'flashcard'
+      allChapterQuestions: [],
       questions: [],
       currentIndex: 0,
       currentResult: null,
-      isFlipped: false
+      isFlipped: false,
+      showTip: true // Mặc định hiển thị sẵn Mẹo nhớ nhanh & Suy luận ở lúc học để dễ nhớ
     },
 
     // Exam state
@@ -37,6 +40,7 @@ window.App = {
     // Wrong questions bank
     wrongBank: {
       chapter: 'all',
+      priority: 'smart_order',
       questions: [],
       page: 1,
       total: 0
@@ -45,6 +49,7 @@ window.App = {
     // Bookmarks
     bookmarks: {
       chapter: 'all',
+      priority: 'smart_order',
       questions: [],
       page: 1,
       total: 0
@@ -55,6 +60,7 @@ window.App = {
       query: '',
       chapter: 'all',
       difficulty: 'all',
+      priority: 'smart_order',
       questions: [],
       total: 0
     }
@@ -77,19 +83,75 @@ window.App = {
 
   enrichQuestionsWithTips(list = []) {
     const bank = this.getStaticQuestions();
-    if (!bank.length) return list;
     const map = new Map(bank.map(item => [item.id, item]));
     return list.map(q => {
-      const staticQ = map.get(q.id);
-      if (staticQ) {
-        return {
-          ...q,
-          explanation: staticQ.explanation || q.explanation || '',
-          tip: staticQ.tip || q.tip || ''
-        };
-      }
-      return q;
+      const staticQ = map.get(q.id) || {};
+      const merged = {
+        ...q,
+        explanation: staticQ.explanation || q.explanation || '',
+        tip: staticQ.tip || q.tip || '',
+        isLongestCorrect: typeof staticQ.isLongestCorrect === 'boolean' ? staticQ.isLongestCorrect : Boolean(q.isLongestCorrect),
+        studyPriority: staticQ.studyPriority || q.studyPriority || (q.isLongestCorrect ? 'longest' : 'hard'),
+        lengthNote: staticQ.lengthNote || q.lengthNote || ''
+      };
+      return merged;
     });
+  },
+
+  applyPriorityFilterAndSort(list = [], priority = 'smart_order') {
+    const enriched = this.enrichQuestionsWithTips(list);
+    if (priority === 'hard') {
+      return enriched.filter(q => !q.isLongestCorrect && q.studyPriority !== 'longest');
+    }
+    if (priority === 'longest') {
+      return enriched.filter(q => q.isLongestCorrect || q.studyPriority === 'longest');
+    }
+    if (priority === 'original') {
+      return [...enriched].sort((a, b) => a.id - b.id);
+    }
+    // 'smart_order': Khó phân loại (hard) xếp lên đầu để học trước, Đáp án dài là đúng (longest) đẩy xuống cuối cùng để học sau
+    return [...enriched].sort((a, b) => {
+      const aLong = (a.isLongestCorrect || a.studyPriority === 'longest') ? 1 : 0;
+      const bLong = (b.isLongestCorrect || b.studyPriority === 'longest') ? 1 : 0;
+      if (aLong !== bLong) return aLong - bLong;
+      return a.id - b.id;
+    });
+  },
+
+  renderPriorityTag(q) {
+    const isLongest = q.isLongestCorrect || q.studyPriority === 'longest';
+    if (isLongest) {
+      return `<span class="tag tag-purple" title="Câu này đáp án dài nhất là đúng — Để học sau cùng">📏 Đáp án dài là ĐÚNG (Học sau)</span>`;
+    }
+    return `<span class="tag tag-orange" title="Không dùng mẹo câu dài được — Ưu tiên học trước">🔥 Khó phân loại (Học trước)</span>`;
+  },
+
+  formatOptionText(text) {
+    if (!text) return '';
+    const str = String(text);
+    // Format multi-command Cisco CLI options onto clean lines for easy visual comparison
+    if (str.includes(' ! ') || /(Switch|SW\d|Router|R\d+)\([a-z0-9-]+\)#/i.test(str)) {
+      const escaped = str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      const lines = escaped
+        .replace(/\s+!\s+/g, '\n!\n')
+        .replace(/\s+((?:Switch[A-Z]?|SW\d+|Router|R\d+)\([a-z0-9-]+\)#)/gi, '\n$1')
+        .replace(/\s+(interface\s+(?:FastEthernet|GigabitEthernet|fa|gi)\S+)/gi, '\n$1')
+        .replace(/\s+(ipv6\s+route\s+)/gi, '\n$1')
+        .replace(/\s+(ipv6\s+unicast-routing)/gi, '\n$1')
+        .split('\n')
+        .map(l => l.trim())
+        .filter(Boolean);
+      if (lines.length > 1) {
+        return lines.map(l => `<span class="cli-line">${l}</span>`).join('');
+      }
+    }
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
   },
 
   async refreshGlobalData() {
@@ -100,8 +162,19 @@ window.App = {
       ]);
 
       if (stats && chapters) {
+        // Enrich chapters with hardCount & longestCount from static bank if needed
+        const bank = this.getStaticQuestions();
         this.state.stats = stats;
-        this.state.chapters = chapters;
+        this.state.chapters = chapters.map(c => {
+          if (typeof c.hardCount === 'number' && typeof c.longestCount === 'number') return c;
+          const chapQs = bank.filter(q => q.chapter === c.name);
+          const longestCount = chapQs.filter(q => q.isLongestCorrect || q.studyPriority === 'longest').length;
+          return {
+            ...c,
+            longestCount,
+            hardCount: chapQs.length - longestCount
+          };
+        });
       } else {
         // Fallback calculation from static QUESTION_BANK
         this.computeStaticStatsAndChapters();
@@ -128,6 +201,8 @@ window.App = {
         chapterMap[q.chapter] = {
           name: q.chapter,
           totalQuestions: 0,
+          hardCount: 0,
+          longestCount: 0,
           answered: 0,
           correct: 0,
           wrong: 0,
@@ -136,6 +211,11 @@ window.App = {
       }
       const c = chapterMap[q.chapter];
       c.totalQuestions++;
+      if (q.isLongestCorrect || q.studyPriority === 'longest') {
+        c.longestCount++;
+      } else {
+        c.hardCount++;
+      }
       if (q.topic) c.topics.add(q.topic);
       if (localHistory[q.id]) {
         c.answered++;
@@ -308,13 +388,21 @@ window.App = {
       .replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
   },
 
-  renderKnowledgeBoxes({ answer, explanation, tip, onlyTip = false }) {
+  renderKnowledgeBoxes({ answer, explanation, tip, lengthNote, isLongestCorrect, onlyTip = false }) {
     let html = '';
+    if (lengthNote) {
+      const noteClass = isLongestCorrect ? 'note-longest' : 'note-hard';
+      html += `
+        <div class="box-length-note ${noteClass}">
+          ${this.formatRichText(lengthNote)}
+        </div>
+      `;
+    }
     if (tip) {
       html += `
         <div class="box-mnemonic">
           <div class="box-mnemonic-title">
-            <span>💡</span> Câu thần chú nhớ nhanh trong phòng thi
+            <span>💡</span> Câu thần chú nhớ nhanh trong phòng thi ${answer ? `— Chọn ngay: <strong>${answer}</strong>` : ''}
           </div>
           <div class="box-mnemonic-content">${this.formatRichText(tip)}</div>
         </div>
@@ -354,6 +442,8 @@ window.App = {
     if (!chaptersContainer) return;
 
     chaptersContainer.innerHTML = this.state.chapters.map(c => {
+      const hardCount = c.hardCount || (c.totalQuestions - (c.longestCount || 0));
+      const longestCount = c.longestCount || 0;
       return `
         <div class="chapter-tile">
           <div class="tile-top">
@@ -367,13 +457,21 @@ window.App = {
           <div class="progress-track">
             <div class="progress-thumb ${c.completionRate === 100 ? 'done' : ''}" style="width: ${c.completionRate}%"></div>
           </div>
-          <div class="tile-stat-row" style="margin-bottom: 0.85rem;">
-            <span>Tiến độ: <strong>${c.completionRate}%</strong></span>
-            ${c.wrongQuestionsCount > 0 ? `<span class="tag tag-red">${c.wrongQuestionsCount} câu sai</span>` : ''}
+          <div class="tile-stat-row" style="margin-bottom: 0.55rem;">
+            <span class="tag tag-orange" style="font-size: 0.72rem;">🔥 Khó phân loại: ${hardCount} câu</span>
+            <span class="tag tag-purple" style="font-size: 0.72rem;">📏 Đáp án dài: ${longestCount} câu</span>
           </div>
-          <div class="tile-actions">
-            <button type="button" class="btn btn-primary btn-sm" data-action="study-chapter" data-chapter="${c.name}">
-              Học ngay
+          <div class="tile-actions" style="flex-wrap: wrap; gap: 0.4rem;">
+            <button type="button" class="btn btn-primary btn-sm" data-action="study-chapter-hard" data-chapter="${c.name}" title="Ưu tiên học trước các câu khó phân loại">
+              🔥 Học câu khó (${hardCount})
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="study-chapter-longest" data-chapter="${c.name}" title="Để học sau cùng: các câu có đáp án dài nhất là đúng">
+              📏 Câu đáp án dài (${longestCount})
+            </button>
+          </div>
+          <div class="tile-actions" style="margin-top: 0.4rem; gap: 0.4rem;">
+            <button type="button" class="btn btn-secondary btn-sm" data-action="study-chapter" data-chapter="${c.name}" title="Học toàn bộ chương (tự xếp câu khó lên trước, câu đáp án dài xuống cuối)">
+              ⚡ Học cả chương (${c.totalQuestions})
             </button>
             <button type="button" class="btn btn-secondary btn-sm" data-action="exam-chapter" data-chapter="${c.name}">
               Thi chương
@@ -435,10 +533,11 @@ window.App = {
     }
   },
 
-  startStudyChapter(chapterName) {
+  startStudyChapter(chapterName, priority = 'smart_order') {
     this.state.study.chapter = chapterName;
     this.state.study.topic = 'all';
     this.state.study.difficulty = 'all';
+    this.state.study.priority = priority;
     this.navigate('study', { chapter: chapterName });
   },
 
@@ -455,7 +554,7 @@ window.App = {
   // CHAPTER STUDY VIEW
   // ==========================================
   async loadChapterQuestions() {
-    const { chapter, topic, difficulty } = this.state.study;
+    const { chapter, topic, difficulty, priority } = this.state.study;
 
     // Populate chapter dropdown
     const chapSelect = document.getElementById('study-chapter-select');
@@ -478,6 +577,12 @@ window.App = {
     const diffSelect = document.getElementById('study-diff-select');
     if (diffSelect) diffSelect.value = difficulty || 'all';
 
+    const priSelect = document.getElementById('study-priority-select');
+    if (priSelect) priSelect.value = priority || 'smart_order';
+
+    const modeSelect = document.getElementById('study-mode-select');
+    if (modeSelect) modeSelect.value = this.state.study.mode || 'practice';
+
     // Fetch questions from API or fallback to static question bank
     try {
       let questions = [];
@@ -498,11 +603,12 @@ window.App = {
         if (difficulty && difficulty !== 'all') questions = questions.filter(q => q.difficulty === difficulty);
       }
 
-      this.state.study.questions = this.enrichQuestionsWithTips(questions);
+      const enrichedAll = this.enrichQuestionsWithTips(questions);
+      this.state.study.allChapterQuestions = enrichedAll;
+      this.state.study.questions = this.applyPriorityFilterAndSort(enrichedAll, this.state.study.priority);
       this.state.study.currentIndex = 0;
       this.state.study.currentResult = null;
       this.state.study.isFlipped = false;
-      this.state.study.showTip = false;
 
       this.renderStudyQuestion();
     } catch (err) {
@@ -510,19 +616,166 @@ window.App = {
     }
   },
 
+  setStudyPriority(priority) {
+    this.state.study.priority = priority;
+    const priSelect = document.getElementById('study-priority-select');
+    if (priSelect) priSelect.value = priority;
+    this.state.study.questions = this.applyPriorityFilterAndSort(
+      this.state.study.allChapterQuestions || [],
+      priority
+    );
+    this.state.study.currentIndex = 0;
+    this.state.study.currentResult = null;
+    this.state.study.isFlipped = false;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderStudyQuestion();
+  },
+
+  setStudyMode(mode) {
+    this.state.study.mode = mode;
+    const modeSelect = document.getElementById('study-mode-select');
+    if (modeSelect) modeSelect.value = mode;
+    this.state.study.currentResult = null;
+    this.state.study.isFlipped = false;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderStudyQuestion();
+  },
+
+  jumpToStudyQuestion(idx) {
+    this.state.study.currentIndex = idx;
+    this.state.study.currentResult = null;
+    this.state.study.isFlipped = false;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderStudyQuestion();
+  },
+
+  renderStudySidebarPalette() {
+    const paletteEl = document.getElementById('study-sidebar-palette');
+    const summaryEl = document.getElementById('study-palette-summary');
+    if (!paletteEl) return;
+
+    const { questions, currentIndex } = this.state.study;
+    if (summaryEl) summaryEl.textContent = `${questions.length} câu`;
+
+    paletteEl.innerHTML = questions.map((q, idx) => {
+      const isLong = q.isLongestCorrect || q.studyPriority === 'longest';
+      let cls = `mini-pal-btn ${isLong ? 'is-longest' : 'is-hard'}`;
+      if (idx === currentIndex) cls += ' active';
+      else if (q.userHistory) {
+        cls += q.userHistory.isCorrect ? ' done-ok' : ' done-err';
+      }
+      const labelTitle = `Câu ${idx + 1} (Gốc #${q.originalNum}) — ${isLong ? '📏 Đáp án dài là đúng (Học sau)' : '🔥 Khó phân loại (Học trước)'}`;
+      return `<button type="button" class="${cls}" onclick="App.jumpToStudyQuestion(${idx})" title="${labelTitle}">${idx + 1}</button>`;
+    }).join('');
+  },
+
   renderStudyQuestion() {
-    const { questions, currentIndex, currentResult, mode, isFlipped, showTip } = this.state.study;
+    const { allChapterQuestions = [], questions, currentIndex, currentResult, mode, isFlipped, showTip, priority } = this.state.study;
     const container = document.getElementById('study-question-container');
     if (!container) return;
 
-    if (!questions || questions.length === 0) {
-      container.innerHTML = `
-        <div class="card-question">
-          <div class="empty-box">
-            <h4>Không có câu hỏi nào phù hợp với bộ lọc</h4>
-            <p style="font-size: 0.8rem; color: var(--text-muted);">Hãy thay đổi chủ đề hoặc độ khó để tiếp tục học.</p>
+    this.renderStudySidebarPalette();
+
+    const totalAll = allChapterQuestions.length;
+    const hardCount = allChapterQuestions.filter(q => !q.isLongestCorrect && q.studyPriority !== 'longest').length;
+    const longestCount = allChapterQuestions.filter(q => q.isLongestCorrect || q.studyPriority === 'longest').length;
+
+    const quickBarHtml = `
+      <div class="study-quick-bar">
+        <div class="study-bar-row">
+          <div class="study-pills-group">
+            <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Chọn phần ôn:</span>
+            <button type="button" class="study-pill ${priority === 'smart_order' ? 'active' : ''}" onclick="App.setStudyPriority('smart_order')">
+              ⚡ Tất cả (${totalAll} • Khó trước, Dài sau)
+            </button>
+            <button type="button" class="study-pill pill-hard ${priority === 'hard' ? 'active' : ''}" onclick="App.setStudyPriority('hard')">
+              🔥 Học nhanh: Khó phân loại (${hardCount})
+            </button>
+            <button type="button" class="study-pill pill-longest ${priority === 'longest' ? 'active' : ''}" onclick="App.setStudyPriority('longest')">
+              📏 Học sau: Đáp án dài là đúng (${longestCount})
+            </button>
           </div>
         </div>
+        <div class="study-bar-row" style="padding-top: 0.4rem; border-top: 1px dashed var(--border-subtle);">
+          <div class="study-pills-group">
+            <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Cách học:</span>
+            <button type="button" class="study-pill ${mode === 'practice' ? 'active' : ''}" onclick="App.setStudyMode('practice')">
+              🎯 Luyện tập + Mẹo nhớ
+            </button>
+            <button type="button" class="study-pill ${mode === 'memorize' ? 'active' : ''}" onclick="App.setStudyMode('memorize')">
+              📖 Học thuộc nhanh (Hiện sẵn Đáp án)
+            </button>
+            <button type="button" class="study-pill ${mode === 'list' ? 'active' : ''}" onclick="App.setStudyMode('list')">
+              📋 Xem danh sách (${questions.length} câu)
+            </button>
+            <button type="button" class="study-pill ${mode === 'flashcard' ? 'active' : ''}" onclick="App.setStudyMode('flashcard')">
+              🗂️ Flashcard
+            </button>
+          </div>
+          ${mode === 'practice' ? `
+            <button type="button" class="btn btn-sm btn-tip" onclick="App.toggleStudyTip()">
+              💡 ${showTip ? 'Đang bật sẵn Mẹo & Suy luận (Nhấn M để ẩn)' : 'Hiện Mẹo & Suy luận (Phím M)'}
+            </button>
+          ` : ''}
+        </div>
+      </div>
+    `;
+
+    if (!questions || questions.length === 0) {
+      container.innerHTML = `
+        ${quickBarHtml}
+        <div class="card-question">
+          <div class="empty-box">
+            <h4>Không có câu hỏi nào trong nhóm này</h4>
+            <p style="font-size: 0.8rem; color: var(--text-muted);">Hãy chọn phần ôn khác hoặc đổi bộ lọc để tiếp tục học.</p>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // List mode: show all questions in current filtered priority group on one scrollable page
+    if (mode === 'list') {
+      container.innerHTML = `
+        ${quickBarHtml}
+        ${questions.map((item, idx) => {
+          const itemImages = (item.images && item.images.length > 0)
+            ? `<div class="exhibit-wrap">${item.images.map(img => `<img src="${img}" alt="Exhibit" class="exhibit-img" onclick="App.openLightbox('${img}')"/>`).join('')}</div>`
+            : '';
+          return `
+            <div class="card-question" style="margin-bottom: 0.85rem;">
+              <div class="question-header">
+                <div class="header-tags">
+                  <span class="tag tag-blue">${item.chapter}</span>
+                  <span class="tag tag-blue">Câu ${idx + 1}/${questions.length} (Gốc #${item.originalNum})</span>
+                  ${this.renderPriorityTag(item)}
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="App.toggleBookmarkCurrentQuestion(${item.id})">
+                  ${item.isBookmarked ? 'Đã lưu' : 'Đánh dấu'}
+                </button>
+              </div>
+              ${item.topic ? `<div class="question-topic">${item.topic}</div>` : ''}
+              <div class="question-body">${item.question}</div>
+              ${itemImages}
+              <div class="options-stack">
+                ${Object.keys(item.options).map(k => `
+                  <div class="option-row ${k === item.answer ? 'active-correct' : ''}" style="pointer-events: none;">
+                    <div class="opt-badge">${k}</div>
+                    <div class="opt-text">${this.formatOptionText(item.options[k])} ${k === item.answer ? '✔' : ''}</div>
+                  </div>
+                `).join('')}
+              </div>
+              ${this.renderKnowledgeBoxes({
+                answer: item.answer,
+                explanation: item.explanation,
+                tip: item.tip,
+                lengthNote: item.lengthNote,
+                isLongestCorrect: item.isLongestCorrect,
+                onlyTip: false
+              })}
+            </div>
+          `;
+        }).join('')}
       `;
       return;
     }
@@ -553,25 +806,28 @@ window.App = {
         } else if (optKey === currentResult.selectedAnswer && !currentResult.isCorrect) {
           rowClass += ' active-incorrect';
         }
-      } else if (mode === 'flashcard' && isFlipped) {
+      } else if (mode === 'memorize' || (mode === 'flashcard' && isFlipped)) {
         if (optKey === q.answer) {
           rowClass += ' active-correct';
         }
       }
 
       const disabled = currentResult ? 'disabled' : '';
+      const isLongestBadge = (q.isLongestCorrect && optKey === q.answer && (currentResult || showTip || mode === 'memorize'))
+        ? ` <span class="tag tag-purple" style="margin-left: 0.35rem; font-size: 0.7rem;">📏 Dài nhất (${String(optVal).trim().length} ký tự)</span>`
+        : '';
 
       return `
         <button type="button" class="${rowClass}" ${disabled} onclick="App.handleStudyAnswer('${optKey}')">
           <div class="opt-badge">${optKey}</div>
-          <div class="opt-text">${optVal}</div>
+          <div class="opt-text">${this.formatOptionText(optVal)}${isLongestBadge}</div>
         </button>
       `;
     }).join('');
 
-    // Explanation & Mnemonic Boxes
+    // Explanation, Length Strategy Note & Mnemonic Boxes
     let explanationHtml = '';
-    const shouldShowFull = currentResult || (mode === 'flashcard' && isFlipped);
+    const shouldShowFull = currentResult || mode === 'memorize' || (mode === 'flashcard' && isFlipped) || (mode === 'practice' && showTip);
     if (shouldShowFull) {
       const ansLetter = currentResult ? currentResult.correctAnswer : q.answer;
       const expText = (currentResult && currentResult.explanation) ? currentResult.explanation : q.explanation;
@@ -580,31 +836,25 @@ window.App = {
         answer: ansLetter,
         explanation: expText,
         tip: tipText,
+        lengthNote: q.lengthNote,
+        isLongestCorrect: q.isLongestCorrect,
         onlyTip: false
-      });
-    } else if (showTip && q.tip) {
-      explanationHtml = this.renderKnowledgeBoxes({
-        tip: q.tip,
-        onlyTip: true
       });
     }
 
     container.innerHTML = `
+      ${quickBarHtml}
       <div class="card-question">
         <div class="question-header">
           <div class="header-tags">
             <span class="tag tag-blue">${q.chapter}</span>
             <span class="tag tag-blue">Câu ${currentIndex + 1} / ${total}</span>
             <span class="tag tag-blue">Gốc #${q.originalNum}</span>
+            ${this.renderPriorityTag(q)}
             ${diffTag}
             ${q.wrongCount > 0 ? `<span class="tag tag-red">Sai ${q.wrongCount} lần</span>` : ''}
           </div>
           <div style="display: flex; gap: 0.4rem;">
-            ${!shouldShowFull ? `
-              <button type="button" class="btn btn-sm btn-tip" onclick="App.toggleStudyTip()">
-                💡 ${showTip ? 'Ẩn mẹo nhớ' : 'Mẹo nhớ nhanh'}
-              </button>
-            ` : ''}
             <button type="button" class="btn btn-secondary btn-sm" onclick="App.toggleBookmarkCurrentQuestion(${q.id})">
               ${q.isBookmarked ? 'Đã lưu' : 'Đánh dấu'}
             </button>
@@ -636,7 +886,7 @@ window.App = {
             ← Câu trước
           </button>
           <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">
-            ${currentIndex + 1} / ${total}
+            Câu ${currentIndex + 1} / ${total} (${q.isLongestCorrect ? '📏 Nhóm Đáp án dài là đúng — Học sau' : '🔥 Nhóm Khó phân loại — Học trước'})
           </span>
           <button type="button" class="btn btn-primary btn-sm" onclick="App.nextStudyQuestion()" ${currentIndex === total - 1 ? 'disabled' : ''}>
             Câu sau →
@@ -683,6 +933,7 @@ window.App = {
       result.explanation = q.explanation || result.explanation;
       result.tip = q.tip || result.tip;
       this.state.study.currentResult = result;
+      q.userHistory = { lastAnswer: selectedKey, isCorrect: result.isCorrect };
 
       if (result.isCorrect) {
         if (window.AudioManager) window.AudioManager.playCorrect();
@@ -709,7 +960,6 @@ window.App = {
       this.state.study.currentIndex--;
       this.state.study.currentResult = null;
       this.state.study.isFlipped = false;
-      this.state.study.showTip = false;
       if (window.AudioManager) window.AudioManager.playClick();
       this.renderStudyQuestion();
     }
@@ -720,7 +970,6 @@ window.App = {
       this.state.study.currentIndex++;
       this.state.study.currentResult = null;
       this.state.study.isFlipped = false;
-      this.state.study.showTip = false;
       if (window.AudioManager) window.AudioManager.playClick();
       this.renderStudyQuestion();
     }
@@ -762,6 +1011,8 @@ window.App = {
 
     let title = `Đề thi trắc nghiệm ${count} câu (${mode === 'balanced' ? 'Trộn chuẩn 9 chương' : 'Ngẫu nhiên'})`;
     if (mode === 'wrong') title = `Đề thi ôn tập các câu hay sai (${count} câu)`;
+    if (mode === 'hard') title = `Đề thi các câu Khó phân loại (${count} câu)`;
+    if (mode === 'longest') title = `Đề thi các câu Đáp án dài là đúng (${count} câu)`;
 
     await this.generateAndStartExam({ count, mode, timerMinutes: minutes, title });
   },
@@ -777,6 +1028,10 @@ window.App = {
         let pool = [];
         if (mode === 'chapter' && chapter) {
           pool = allQ.filter(q => q.chapter.toLowerCase() === chapter.toLowerCase());
+        } else if (mode === 'hard') {
+          pool = allQ.filter(q => !q.isLongestCorrect && q.studyPriority !== 'longest');
+        } else if (mode === 'longest') {
+          pool = allQ.filter(q => q.isLongestCorrect || q.studyPriority === 'longest');
         } else {
           pool = allQ;
         }
@@ -1148,6 +1403,7 @@ window.App = {
             <div class="header-tags">
               <span class="tag tag-blue">${d.chapter}</span>
               ${statusTag}
+              ${this.renderPriorityTag(d)}
               <span class="tag tag-amber">${d.difficulty}</span>
             </div>
             <span style="font-size: 0.775rem; color: var(--text-muted);">
@@ -1168,7 +1424,9 @@ window.App = {
           ${this.renderKnowledgeBoxes({
             answer: d.correctAnswer,
             explanation: d.explanation,
-            tip: d.tip
+            tip: d.tip,
+            lengthNote: d.lengthNote,
+            isLongestCorrect: d.isLongestCorrect
           })}
         </div>
       `;
@@ -1200,7 +1458,10 @@ window.App = {
         }));
       }
 
-      this.state.wrongBank.questions = this.enrichQuestionsWithTips(questions);
+      this.state.wrongBank.questions = this.applyPriorityFilterAndSort(
+        questions,
+        this.state.wrongBank.priority || 'smart_order'
+      );
       this.renderWrongQuestionsList();
     } catch (err) {
       console.error('Error loading wrong questions:', err);
@@ -1233,6 +1494,7 @@ window.App = {
             <div class="header-tags">
               <span class="tag tag-red">Sai ${q.wrongCount || 1} lần</span>
               <span class="tag tag-blue">${q.chapter}</span>
+              ${this.renderPriorityTag(q)}
               <span class="tag tag-amber">${q.difficulty}</span>
               <span class="tag tag-blue">Gốc #${q.originalNum}</span>
             </div>
@@ -1247,7 +1509,7 @@ window.App = {
             ${Object.keys(q.options).map(k => `
               <div class="option-row ${k === q.answer ? 'active-correct' : ''}" style="pointer-events: none;">
                 <div class="opt-badge">${k}</div>
-                <div class="opt-text">${q.options[k]} ${k === q.answer ? '✔' : ''}</div>
+                <div class="opt-text">${this.formatOptionText(q.options[k])} ${k === q.answer ? '✔' : ''}</div>
               </div>
             `).join('')}
           </div>
@@ -1255,7 +1517,9 @@ window.App = {
           ${this.renderKnowledgeBoxes({
             answer: q.answer,
             explanation: q.explanation,
-            tip: q.tip
+            tip: q.tip,
+            lengthNote: q.lengthNote,
+            isLongestCorrect: q.isLongestCorrect
           })}
         </div>
       `;
@@ -1306,7 +1570,10 @@ window.App = {
         questions = allQ.filter(q => bSet.has(q.id));
       }
 
-      this.state.bookmarks.questions = this.enrichQuestionsWithTips(questions);
+      this.state.bookmarks.questions = this.applyPriorityFilterAndSort(
+        questions,
+        this.state.bookmarks.priority || 'smart_order'
+      );
       this.renderBookmarksList();
     } catch (err) {
       console.error('Error loading bookmarks:', err);
@@ -1338,6 +1605,7 @@ window.App = {
           <div class="question-header">
             <div class="header-tags">
               <span class="tag tag-blue">${q.chapter}</span>
+              ${this.renderPriorityTag(q)}
               <span class="tag tag-amber">${q.difficulty}</span>
               <span class="tag tag-blue">Gốc #${q.originalNum}</span>
             </div>
@@ -1352,7 +1620,7 @@ window.App = {
             ${Object.keys(q.options).map(k => `
               <div class="option-row ${k === q.answer ? 'active-correct' : ''}" style="pointer-events: none;">
                 <div class="opt-badge">${k}</div>
-                <div class="opt-text">${q.options[k]} ${k === q.answer ? '✔' : ''}</div>
+                <div class="opt-text">${this.formatOptionText(q.options[k])} ${k === q.answer ? '✔' : ''}</div>
               </div>
             `).join('')}
           </div>
@@ -1360,7 +1628,9 @@ window.App = {
           ${this.renderKnowledgeBoxes({
             answer: q.answer,
             explanation: q.explanation,
-            tip: q.tip
+            tip: q.tip,
+            lengthNote: q.lengthNote,
+            isLongestCorrect: q.isLongestCorrect
           })}
         </div>
       `;
@@ -1398,6 +1668,7 @@ window.App = {
     const query = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
     const chapter = document.getElementById('search-chapter-select')?.value || 'all';
     const difficulty = document.getElementById('search-diff-select')?.value || 'all';
+    const priority = document.getElementById('search-priority-select')?.value || 'smart_order';
 
     try {
       let questions = [];
@@ -1405,7 +1676,7 @@ window.App = {
         search: query,
         chapter: chapter === 'all' ? undefined : chapter,
         difficulty: difficulty === 'all' ? undefined : difficulty,
-        limit: 50
+        limit: 100
       }).catch(() => null);
 
       if (res && res.questions) {
@@ -1420,10 +1691,10 @@ window.App = {
             (q.topic && q.topic.toLowerCase().includes(query)) ||
             (q.explanation && q.explanation.toLowerCase().includes(query)) ||
             (q.tip && q.tip.toLowerCase().includes(query));
-        }).slice(0, 50);
+        }).slice(0, 100);
       }
 
-      questions = this.enrichQuestionsWithTips(questions);
+      questions = this.applyPriorityFilterAndSort(questions, priority);
       this.state.search.questions = questions;
       const countEl = document.getElementById('search-count-header');
       if (countEl) countEl.textContent = `${questions.length} câu`;
@@ -1449,6 +1720,7 @@ window.App = {
             <div class="question-header">
               <div class="header-tags">
                 <span class="tag tag-blue">${q.chapter}</span>
+                ${this.renderPriorityTag(q)}
                 <span class="tag tag-amber">${q.difficulty}</span>
                 <span class="tag tag-blue">Gốc #${q.originalNum}</span>
               </div>
@@ -1463,7 +1735,7 @@ window.App = {
               ${Object.keys(q.options).map(k => `
                 <div class="option-row ${k === q.answer ? 'active-correct' : ''}" style="pointer-events: none;">
                   <div class="opt-badge">${k}</div>
-                  <div class="opt-text">${q.options[k]} ${k === q.answer ? '✔' : ''}</div>
+                  <div class="opt-text">${this.formatOptionText(q.options[k])} ${k === q.answer ? '✔' : ''}</div>
                 </div>
               `).join('')}
             </div>
@@ -1471,7 +1743,9 @@ window.App = {
             ${this.renderKnowledgeBoxes({
               answer: q.answer,
               explanation: q.explanation,
-              tip: q.tip
+              tip: q.tip,
+              lengthNote: q.lengthNote,
+              isLongestCorrect: q.isLongestCorrect
             })}
           </div>
         `;
@@ -1553,20 +1827,30 @@ window.App = {
       this.state.study.difficulty = e.target.value;
       this.loadChapterQuestions();
     });
+    document.getElementById('study-priority-select')?.addEventListener('change', (e) => {
+      this.setStudyPriority(e.target.value);
+    });
     document.getElementById('study-mode-select')?.addEventListener('change', (e) => {
-      this.state.study.mode = e.target.value;
-      this.state.study.currentResult = null;
-      this.state.study.isFlipped = false;
-      this.renderStudyQuestion();
+      this.setStudyMode(e.target.value);
     });
 
-    // Wrong bank chapter filter
+    // Wrong bank chapter & priority filter
     document.getElementById('wrong-chapter-select')?.addEventListener('change', (e) => {
       this.state.wrongBank.chapter = e.target.value;
       this.loadWrongQuestions();
     });
+    document.getElementById('wrong-priority-select')?.addEventListener('change', (e) => {
+      this.state.wrongBank.priority = e.target.value;
+      this.loadWrongQuestions();
+    });
 
-    // Search input
+    // Bookmarks priority filter
+    document.getElementById('bookmarks-priority-select')?.addEventListener('change', (e) => {
+      this.state.bookmarks.priority = e.target.value;
+      this.loadBookmarks();
+    });
+
+    // Search input & filters
     let searchDebounce;
     document.getElementById('search-input')?.addEventListener('input', () => {
       clearTimeout(searchDebounce);
@@ -1574,6 +1858,7 @@ window.App = {
     });
     document.getElementById('search-chapter-select')?.addEventListener('change', () => this.executeSearch());
     document.getElementById('search-diff-select')?.addEventListener('change', () => this.executeSearch());
+    document.getElementById('search-priority-select')?.addEventListener('change', () => this.executeSearch());
 
     // Global click delegation for data-action buttons
     document.addEventListener('click', (e) => {
@@ -1583,7 +1868,11 @@ window.App = {
       const action = btn.dataset.action;
       const chapter = btn.dataset.chapter;
       if (action === 'study-chapter') {
-        window.App.startStudyChapter(chapter);
+        window.App.startStudyChapter(chapter, 'smart_order');
+      } else if (action === 'study-chapter-hard') {
+        window.App.startStudyChapter(chapter, 'hard');
+      } else if (action === 'study-chapter-longest') {
+        window.App.startStudyChapter(chapter, 'longest');
       } else if (action === 'exam-chapter') {
         window.App.startChapterExam(chapter);
       }

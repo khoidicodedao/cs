@@ -156,6 +156,7 @@ const DB = {
   },
 
   getChapters() {
+    reloadQuestionsIfNeeded();
     const userData = loadUserData();
     const chapterMap = {};
 
@@ -164,6 +165,8 @@ const DB = {
         chapterMap[q.chapter] = {
           name: q.chapter,
           totalQuestions: 0,
+          hardCount: 0,
+          longestCount: 0,
           answered: 0,
           correct: 0,
           wrong: 0,
@@ -172,6 +175,11 @@ const DB = {
       }
       const c = chapterMap[q.chapter];
       c.totalQuestions++;
+      if (q.isLongestCorrect || q.studyPriority === 'longest') {
+        c.longestCount++;
+      } else {
+        c.hardCount++;
+      }
       if (q.topic) c.topics.add(q.topic);
 
       const hist = userData.history[q.id];
@@ -246,6 +254,9 @@ const DB = {
       correctAnswer: q.answer,
       explanation: q.explanation,
       tip: q.tip || '',
+      isLongestCorrect: Boolean(q.isLongestCorrect),
+      studyPriority: q.studyPriority || (q.isLongestCorrect ? 'longest' : 'hard'),
+      lengthNote: q.lengthNote || '',
       difficulty: q.difficulty,
       wrongCount: userData.wrongQuestions[q.id]?.wrongCount || 0,
       correctStreak: userData.wrongQuestions[q.id]?.correctStreak || 0
@@ -294,11 +305,18 @@ const DB = {
   },
 
   generateExam({ count = 100, mode = 'balanced', chapter = null } = {}) {
+    reloadQuestionsIfNeeded();
     let pool = [];
     count = Math.min(Math.max(Number(count) || 100, 10), questions.length);
 
     if (mode === 'chapter' && chapter) {
       pool = questions.filter(q => q.chapter.toLowerCase() === chapter.toLowerCase());
+      pool = shuffle(pool).slice(0, count);
+    } else if (mode === 'hard') {
+      pool = questions.filter(q => !q.isLongestCorrect && q.studyPriority !== 'longest');
+      pool = shuffle(pool).slice(0, count);
+    } else if (mode === 'longest') {
+      pool = questions.filter(q => q.isLongestCorrect || q.studyPriority === 'longest');
       pool = shuffle(pool).slice(0, count);
     } else if (mode === 'wrong') {
       const userData = loadUserData();
@@ -443,6 +461,9 @@ const DB = {
         isUnanswered,
         explanation: q.explanation,
         tip: q.tip || '',
+        isLongestCorrect: Boolean(q.isLongestCorrect),
+        studyPriority: q.studyPriority || (q.isLongestCorrect ? 'longest' : 'hard'),
+        lengthNote: q.lengthNote || '',
         difficulty: q.difficulty
       });
     }

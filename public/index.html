@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=5" />
+  <link rel="stylesheet" href="css/style.css?v=6" />
 </head>
 <body>
 
@@ -195,6 +195,19 @@
           Ngân Hàng 9 Chương Kiến Thức
         </h3>
       </div>
+
+      <!-- Strategy Guide Banner -->
+      <div class="strategy-banner">
+        <div class="strategy-col strategy-hard">
+          <div class="strategy-badge">🔥 ƯU TIÊN HỌC TRƯỚC: KHÓ PHÂN LOẠI (439 CÂU)</div>
+          <p>Các câu có đáp án độ dài ngang nhau hoặc <strong>đáp án dài nhất là BẪY SAI</strong>. Bấm <strong>"🔥 Học câu khó"</strong> ở từng chương để học nhanh bằng Mẹo từ khóa & Suy luận loại trừ.</p>
+        </div>
+        <div class="strategy-col strategy-longest">
+          <div class="strategy-badge">📏 ĐỂ HỌC SAU CÙNG: ĐÁP ÁN DÀI HƠN LÀ ĐÚNG (262 CÂU)</div>
+          <p>Các câu có <strong>đáp án đúng dài vượt trội</strong> so với 3 câu còn lại. Trong phòng thi chỉ cần nhìn câu dài nhất là chọn ngay — hệ thống tự động xếp xuống cuối để bạn học sau cùng!</p>
+        </div>
+      </div>
+
       <div id="dash-chapters-grid" class="chapters-bento-grid"></div>
 
       <!-- Exam History -->
@@ -233,6 +246,16 @@
           </div>
 
           <div class="control-field">
+            <label for="study-priority-select">Phân loại ưu tiên ôn:</label>
+            <select id="study-priority-select" class="select-modern">
+              <option value="smart_order">⚡ Tất cả (Khó học trước → Dài học sau)</option>
+              <option value="hard">🔥 Học nhanh: Khó phân loại (Học trước)</option>
+              <option value="longest">📏 Học sau: Đáp án dài hơn là đúng</option>
+              <option value="original">🔢 Thứ tự gốc trong đề (Câu 1 → hết)</option>
+            </select>
+          </div>
+
+          <div class="control-field">
             <label for="study-diff-select">Độ khó:</label>
             <select id="study-diff-select" class="select-modern">
               <option value="all">Tất cả</option>
@@ -243,16 +266,27 @@
           </div>
 
           <div class="control-field">
-            <label for="study-mode-select">Chế độ hiển thị:</label>
+            <label for="study-mode-select">Chế độ học:</label>
             <select id="study-mode-select" class="select-modern">
-              <option value="practice">Luyện tập (Bấm chọn đáp án)</option>
-              <option value="flashcard">Flashcard (Lật thẻ nhớ)</option>
+              <option value="practice">🎯 Luyện tập + Hiện sẵn Mẹo nhớ</option>
+              <option value="memorize">📖 Học thuộc nhanh (Tô sẵn Đáp án + Mẹo)</option>
+              <option value="list">📋 Xem danh sách cả phần (Đọc lướt)</option>
+              <option value="flashcard">🗂️ Flashcard (Lật thẻ nhớ)</option>
             </select>
           </div>
 
-          <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border-subtle); font-size: 0.75rem; color: var(--text-dim); line-height: 1.5;">
+          <div style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border-subtle);">
+            <div style="font-size: 0.75rem; font-weight: 700; margin-bottom: 0.4rem; color: var(--text-muted); display: flex; justify-content: space-between;">
+              <span>Danh sách câu trong phần:</span>
+              <span id="study-palette-summary"></span>
+            </div>
+            <div id="study-sidebar-palette" class="study-mini-palette"></div>
+          </div>
+
+          <div style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid var(--border-subtle); font-size: 0.75rem; color: var(--text-dim); line-height: 1.5;">
             <strong>Phím tắt:</strong><br>
             • <code>1-4</code> hoặc <code>A-D</code>: Chọn đáp án<br>
+            • <code>M</code>: Ẩn/Hiện Mẹo & Suy luận<br>
             • <code>Space</code>: Lật đáp án<br>
             • <code>← / →</code>: Chuyển câu
           </div>
@@ -288,7 +322,9 @@
             <label for="exam-mode-select" style="font-weight: 700; font-size: 0.825rem;">Phương thức trộn đề:</label>
             <select id="exam-mode-select" class="select-modern" style="padding: 0.65rem;">
               <option value="balanced" selected>Trộn cân đối theo tỉ lệ 9 chương (Khuyên dùng)</option>
-              <option value="random">Trộn ngẫu nhiên hoàn toàn từ 700 câu</option>
+              <option value="hard">🔥 Chỉ thi các câu Khó phân loại (439 câu cần học trước)</option>
+              <option value="longest">📏 Chỉ thi các câu Đáp án dài hơn là đúng (262 câu học sau)</option>
+              <option value="random">Trộn ngẫu nhiên hoàn toàn từ 701 câu</option>
               <option value="wrong">Chỉ thi các câu đã từng trả lời sai</option>
             </select>
           </div>
@@ -402,9 +438,9 @@
         </div>
       </div>
 
-      <div style="display: flex; gap: 0.75rem; margin-bottom: 1rem; align-items: center;">
+      <div style="display: flex; gap: 0.75rem; margin-bottom: 1rem; align-items: center; flex-wrap: wrap;">
         <label for="wrong-chapter-select" style="font-size: 0.8rem; font-weight: 600;">Lọc theo chương:</label>
-        <select id="wrong-chapter-select" class="select-modern" style="max-width: 220px;">
+        <select id="wrong-chapter-select" class="select-modern" style="max-width: 190px;">
           <option value="all">Tất cả các chương</option>
           <option value="CCNA">CCNA</option>
           <option value="CEH">CEH</option>
@@ -415,6 +451,13 @@
           <option value="ECIH">ECIH</option>
           <option value="GCFE">GCFE</option>
           <option value="GCIA">GCIA</option>
+        </select>
+
+        <label for="wrong-priority-select" style="font-size: 0.8rem; font-weight: 600; margin-left: 0.5rem;">Phân loại:</label>
+        <select id="wrong-priority-select" class="select-modern" style="max-width: 280px;">
+          <option value="smart_order">⚡ Tất cả (Xếp Khó phân loại trước, Đáp án dài sau)</option>
+          <option value="hard">🔥 Chỉ câu Khó phân loại (Học trước)</option>
+          <option value="longest">📏 Chỉ câu Đáp án dài hơn là đúng (Học sau)</option>
         </select>
       </div>
 
@@ -431,6 +474,15 @@
         <span class="tag tag-amber" id="bookmarks-count-header">0 câu</span>
       </div>
 
+      <div style="display: flex; gap: 0.75rem; margin-bottom: 1rem; align-items: center; flex-wrap: wrap;">
+        <label for="bookmarks-priority-select" style="font-size: 0.8rem; font-weight: 600;">Phân loại ưu tiên ôn:</label>
+        <select id="bookmarks-priority-select" class="select-modern" style="max-width: 300px;">
+          <option value="smart_order">⚡ Tất cả (Xếp Khó phân loại trước, Đáp án dài sau)</option>
+          <option value="hard">🔥 Chỉ câu Khó phân loại (Học trước)</option>
+          <option value="longest">📏 Chỉ câu Đáp án dài hơn là đúng (Học sau)</option>
+        </select>
+      </div>
+
       <div id="bookmarks-list"></div>
     </section>
 
@@ -438,14 +490,14 @@
     <section id="view-search" class="view-panel">
       <div class="section-heading">
         <div>
-          <h3>Tra Cứu Ngân Hàng 700 Câu</h3>
-          <span style="font-size: 0.8rem; color: var(--text-muted);">Tìm nhanh theo từ khóa nội dung, đáp án, hoặc sơ đồ.</span>
+          <h3>Tra Cứu Ngân Hàng 701 Câu</h3>
+          <span style="font-size: 0.8rem; color: var(--text-muted);">Tìm nhanh theo từ khóa nội dung, đáp án, mẹo nhớ hoặc phân loại độ dài.</span>
         </div>
         <span class="tag tag-blue" id="search-count-header">701 câu</span>
       </div>
 
       <div class="card-question" style="margin-bottom: 1.25rem; padding: 1rem;">
-        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.75rem;">
+        <div style="display: grid; grid-template-columns: 1.6fr 1fr 1.2fr 0.8fr; gap: 0.75rem;">
           <div>
             <label style="font-size: 0.75rem; font-weight: 600; display: block; margin-bottom: 0.25rem;">Từ khóa tìm kiếm:</label>
             <input type="text" id="search-input" class="input-modern" placeholder="Ví dụ: VLAN, Snort, Wireshark, SQL..." />
@@ -454,6 +506,14 @@
             <label style="font-size: 0.75rem; font-weight: 600; display: block; margin-bottom: 0.25rem;">Chương:</label>
             <select id="search-chapter-select" class="select-modern">
               <option value="all">Tất cả các chương</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 0.75rem; font-weight: 600; display: block; margin-bottom: 0.25rem;">Phân loại ưu tiên:</label>
+            <select id="search-priority-select" class="select-modern">
+              <option value="smart_order">⚡ Tất cả (Khó trước, Dài sau)</option>
+              <option value="hard">🔥 Khó phân loại (Học trước)</option>
+              <option value="longest">📏 Đáp án dài là đúng (Học sau)</option>
             </select>
           </div>
           <div>
@@ -482,12 +542,12 @@
   <div id="toast-shelf" class="toast-shelf"></div>
 
   <!-- Static Questions Data (Guarantees 100% offline & instant load) -->
-  <script src="js/questions-data.js?v=5"></script>
+  <script src="js/questions-data.js?v=6"></script>
   <!-- Audio Web API -->
-  <script src="js/audio.js?v=5"></script>
+  <script src="js/audio.js?v=6"></script>
   <!-- API Client -->
-  <script src="js/api.js?v=5"></script>
+  <script src="js/api.js?v=6"></script>
   <!-- Main Application Logic -->
-  <script src="js/app.js?v=5"></script>
+  <script src="js/app.js?v=6"></script>
 </body>
 </html>
