@@ -401,6 +401,29 @@ window.App = {
       </div>
     `).join('');
 
+    const m30 = g.missing30;
+    const missing30Html = m30 ? `
+      <div class="missing30-section">
+        <div class="missing30-header">
+          <div style="font-size: 0.82rem; font-weight: 800; color: #7c3aed; text-transform: uppercase;">
+            🔮 Dự Đoán 30% Câu Hỏi Khuyết Do AI Ra Đề & Kiến Thức Học Bù
+          </div>
+          <span class="tag tag-purple" style="font-size: 0.72rem;">${m30.estimatedMissing}</span>
+        </div>
+        <div class="missing30-pattern">
+          <strong>🤖 Dấu vết AI ở chương này:</strong> ${m30.aiPattern}
+        </div>
+        ${(m30.predictedTopics || []).map(pt => `
+          <div class="core-topic-box missing30-topic-box">
+            <h5>🔮 ${pt.topic}</h5>
+            <ul class="core-topic-list">
+              ${(pt.points || []).map(p => `<li>${p}</li>`).join('')}
+            </ul>
+          </div>
+        `).join('')}
+      </div>
+    ` : '';
+
     return `
       <div class="study-guide-banner" style="margin-bottom: 0.9rem;">
         <div class="study-guide-header">
@@ -411,7 +434,7 @@ window.App = {
           <div style="display: flex; gap: 0.4rem;">
             ${isStudyInline ? `
               <button type="button" class="btn btn-secondary btn-sm" onclick="App.toggleStudyChapterGuide()">
-                ${isOpen ? 'Thu gọn cẩm nang ▲' : 'Mở xem Dấu hiệu Đúng & Kiến thức ▼'}
+                ${isOpen ? 'Thu gọn cẩm nang ▲' : 'Mở xem Dấu hiệu Đúng & 30% Câu Khuyết ▼'}
               </button>
             ` : `
               <button type="button" class="btn btn-primary btn-sm" onclick="App.startStudyChapter('${chapterName}', 'hard')">
@@ -434,9 +457,10 @@ window.App = {
             ${signsHtml}
           </div>
           <div style="font-size: 0.8rem; font-weight: 800; color: var(--accent-primary); text-transform: uppercase; margin-top: 0.85rem;">
-            📖 Tóm Tắt Kiến Thức Cốt Lõi Cần Thuộc:
+            📖 Tóm Tắt Kiến Thức 70% Đã Lộ Trong Ngân Hàng:
           </div>
           ${topicsHtml}
+          ${missing30Html}
         ` : ''}
       </div>
     `;
@@ -448,6 +472,7 @@ window.App = {
     if (!tabsEl || !contentEl) return;
 
     const guides = window.CHAPTER_GUIDES || {};
+    const aiStrategy = window.AI_EXAM_STRATEGY || null;
     const chapNames = Object.keys(guides);
     const activeChap = this.state.guide.chapter || 'CCNA';
 
@@ -462,10 +487,25 @@ window.App = {
       `).join('')}
     `;
 
+    const aiStrategyHtml = aiStrategy ? `
+      <div class="ai-strategy-card" style="margin-bottom: 1rem;">
+        <div class="ai-strategy-title">${aiStrategy.title}</div>
+        <p class="ai-strategy-summary">${aiStrategy.summary}</p>
+        <div class="golden-signs-grid">
+          ${(aiStrategy.rules || []).map(r => `
+            <div class="golden-sign-card">
+              <div style="font-size: 0.82rem; font-weight: 700; color: #7c3aed;">${r.name}</div>
+              <div class="golden-sign-desc">${r.desc}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    ` : '';
+
     if (activeChap === 'all') {
-      contentEl.innerHTML = chapNames.map(name => this.renderChapterGuideCard(name, false)).join('');
+      contentEl.innerHTML = aiStrategyHtml + chapNames.map(name => this.renderChapterGuideCard(name, false)).join('');
     } else {
-      contentEl.innerHTML = this.renderChapterGuideCard(activeChap, false);
+      contentEl.innerHTML = aiStrategyHtml + this.renderChapterGuideCard(activeChap, false);
     }
   },
 

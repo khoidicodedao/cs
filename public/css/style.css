@@ -1385,6 +1385,63 @@ body {
   margin-bottom: 0.25rem;
 }
 
+.ai-strategy-card {
+  background: var(--bg-card);
+  border: 1px solid rgba(124, 58, 237, 0.35);
+  border-left: 4px solid #7c3aed;
+  border-radius: var(--radius-md);
+  padding: 1rem 1.15rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.ai-strategy-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #7c3aed;
+  margin-bottom: 0.35rem;
+}
+
+.ai-strategy-summary {
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+  margin: 0 0 0.65rem;
+}
+
+.missing30-section {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed rgba(124, 58, 237, 0.4);
+}
+
+.missing30-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.missing30-pattern {
+  font-size: 0.81rem;
+  line-height: 1.5;
+  color: var(--text-main);
+  background: rgba(124, 58, 237, 0.07);
+  border: 1px solid rgba(124, 58, 237, 0.22);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.8rem;
+  margin-bottom: 0.5rem;
+}
+
+.missing30-topic-box {
+  border-left: 3px solid #7c3aed;
+}
+
+.missing30-topic-box h5 {
+  color: #7c3aed;
+}
+
 @media (max-width: 768px) {
   .header-inner {
     flex-wrap: wrap;
