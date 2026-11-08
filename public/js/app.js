@@ -19,7 +19,14 @@ window.App = {
       currentIndex: 0,
       currentResult: null,
       isFlipped: false,
-      showTip: true // Mặc định hiển thị sẵn Mẹo nhớ nhanh & Suy luận ở lúc học để dễ nhớ
+      showTip: true, // Mặc định hiển thị sẵn Mẹo nhớ nhanh & Suy luận ở lúc học để dễ nhớ
+      showChapterGuide: true, // Hiển thị khung Kiến thức & Dấu hiệu đáp án hay đúng của chương
+      shuffleOptions: false // Cho phép đảo vị trí A, B, C, D ngay lúc luyện tập
+    },
+
+    // Guide view state
+    guide: {
+      chapter: 'CCNA'
     },
 
     // Exam state
@@ -88,6 +95,9 @@ window.App = {
       const staticQ = map.get(q.id) || {};
       const merged = {
         ...q,
+        options: q.options || staticQ.options || {},
+        answer: q.answer || staticQ.answer || 'A',
+        originalAnswer: q.originalAnswer || staticQ.answer || q.answer || 'A',
         explanation: staticQ.explanation || q.explanation || '',
         tip: staticQ.tip || q.tip || '',
         isLongestCorrect: typeof staticQ.isLongestCorrect === 'boolean' ? staticQ.isLongestCorrect : Boolean(q.isLongestCorrect),
@@ -96,6 +106,51 @@ window.App = {
       };
       return merged;
     });
+  },
+
+  // Shuffle options A, B, C, D so the user doesn't memorize letter positions (just like the real exam)
+  shuffleQuestionOptions(q) {
+    const bank = this.getStaticQuestions();
+    const canonical = bank.find(item => item.id === q.id) || q;
+    const origOptions = canonical.options || q.options || {};
+    const origAnswer = (canonical.answer || q.originalAnswer || q.answer || 'A').trim().toUpperCase();
+    const entries = Object.entries(origOptions);
+    if (entries.length <= 1) return { ...q };
+
+    const letters = ['A', 'B', 'C', 'D'].slice(0, entries.length);
+    let shuffled = [...entries];
+
+    // Fisher-Yates shuffle, trying to avoid keeping the exact same order
+    for (let attempt = 0; attempt < 4; attempt++) {
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      const samePos = shuffled.every((entry, idx) => entry[0] === letters[idx]);
+      if (!samePos) break;
+    }
+
+    const newOptions = {};
+    const optionKeyMap = {}; // NewLetter -> OriginalLetter
+    let newAnswer = origAnswer;
+
+    shuffled.forEach(([origKey, text], idx) => {
+      const newKey = letters[idx];
+      newOptions[newKey] = text;
+      optionKeyMap[newKey] = origKey;
+      if (origKey.toUpperCase() === origAnswer) {
+        newAnswer = newKey;
+      }
+    });
+
+    return {
+      ...q,
+      options: newOptions,
+      answer: newAnswer,
+      originalAnswer: origAnswer,
+      optionKeyMap,
+      isOptionsShuffled: true
+    };
   },
 
   applyPriorityFilterAndSort(list = [], priority = 'smart_order') {
@@ -313,7 +368,117 @@ window.App = {
       case 'search':
         this.renderSearch();
         break;
+      case 'guide':
+        if (params.chapter) this.state.guide.chapter = params.chapter;
+        this.renderGuideView();
+        break;
     }
+  },
+
+  renderChapterGuideCard(chapterName, isStudyInline = false) {
+    const guides = window.CHAPTER_GUIDES || {};
+    const g = guides[chapterName];
+    if (!g) return '';
+
+    const isOpen = isStudyInline ? this.state.study.showChapterGuide : true;
+
+    const signsHtml = (g.goldenSigns || []).map(s => `
+      <div class="golden-sign-card">
+        <div class="golden-sign-top">
+          <span class="golden-sign-key">🎯 ${s.sign}</span>
+          <span class="tag tag-green" style="font-size: 0.68rem;">${s.accuracy}</span>
+        </div>
+        <div class="golden-sign-desc">${s.meaning}</div>
+      </div>
+    `).join('');
+
+    const topicsHtml = (g.coreTopics || []).map(t => `
+      <div class="core-topic-box">
+        <h5>📌 ${t.topic}</h5>
+        <ul class="core-topic-list">
+          ${(t.points || []).map(p => `<li>${p}</li>`).join('')}
+        </ul>
+      </div>
+    `).join('');
+
+    return `
+      <div class="study-guide-banner" style="margin-bottom: 0.9rem;">
+        <div class="study-guide-header">
+          <div class="study-guide-title">
+            <span>📚</span>
+            <span>${g.title} — Kiến Thức Cần Học & Dấu Hiệu Đáp Án Đúng</span>
+          </div>
+          <div style="display: flex; gap: 0.4rem;">
+            ${isStudyInline ? `
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.toggleStudyChapterGuide()">
+                ${isOpen ? 'Thu gọn cẩm nang ▲' : 'Mở xem Dấu hiệu Đúng & Kiến thức ▼'}
+              </button>
+            ` : `
+              <button type="button" class="btn btn-primary btn-sm" onclick="App.startStudyChapter('${chapterName}', 'hard')">
+                🔥 Học câu khó chương ${chapterName}
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.startChapterExam('${chapterName}')">
+                📝 Thi chương ${chapterName} (Đảo A-B-C-D)
+              </button>
+            `}
+          </div>
+        </div>
+        ${isOpen ? `
+          <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0.45rem 0 0.6rem; line-height: 1.5;">
+            ${g.overview}
+          </p>
+          <div style="font-size: 0.8rem; font-weight: 800; color: var(--color-success-text); text-transform: uppercase; margin-top: 0.5rem;">
+            🎯 Mẹo Dấu Hiệu Vàng (Thấy từ khóa này ở đáp án là CHỌN NGAY):
+          </div>
+          <div class="golden-signs-grid">
+            ${signsHtml}
+          </div>
+          <div style="font-size: 0.8rem; font-weight: 800; color: var(--accent-primary); text-transform: uppercase; margin-top: 0.85rem;">
+            📖 Tóm Tắt Kiến Thức Cốt Lõi Cần Thuộc:
+          </div>
+          ${topicsHtml}
+        ` : ''}
+      </div>
+    `;
+  },
+
+  renderGuideView() {
+    const tabsEl = document.getElementById('guide-chapter-tabs');
+    const contentEl = document.getElementById('guide-content-container');
+    if (!tabsEl || !contentEl) return;
+
+    const guides = window.CHAPTER_GUIDES || {};
+    const chapNames = Object.keys(guides);
+    const activeChap = this.state.guide.chapter || 'CCNA';
+
+    tabsEl.innerHTML = `
+      <button type="button" class="study-pill ${activeChap === 'all' ? 'active' : ''}" onclick="App.selectGuideChapter('all')">
+        📚 Xem tất cả 9 Chương
+      </button>
+      ${chapNames.map(name => `
+        <button type="button" class="study-pill ${activeChap === name ? 'active' : ''}" onclick="App.selectGuideChapter('${name}')">
+          ${name}
+        </button>
+      `).join('')}
+    `;
+
+    if (activeChap === 'all') {
+      contentEl.innerHTML = chapNames.map(name => this.renderChapterGuideCard(name, false)).join('');
+    } else {
+      contentEl.innerHTML = this.renderChapterGuideCard(activeChap, false);
+    }
+  },
+
+  selectGuideChapter(chapterName) {
+    this.state.guide.chapter = chapterName;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderGuideView();
+  },
+
+  toggleStudyChapterGuide() {
+    this.state.study.showChapterGuide = !this.state.study.showChapterGuide;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderStudyQuestion();
   },
 
   // Theme & Audio toggle
@@ -605,7 +770,11 @@ window.App = {
 
       const enrichedAll = this.enrichQuestionsWithTips(questions);
       this.state.study.allChapterQuestions = enrichedAll;
-      this.state.study.questions = this.applyPriorityFilterAndSort(enrichedAll, this.state.study.priority);
+      let filtered = this.applyPriorityFilterAndSort(enrichedAll, this.state.study.priority);
+      if (this.state.study.shuffleOptions) {
+        filtered = filtered.map(q => this.shuffleQuestionOptions(q));
+      }
+      this.state.study.questions = filtered;
       this.state.study.currentIndex = 0;
       this.state.study.currentResult = null;
       this.state.study.isFlipped = false;
@@ -620,15 +789,57 @@ window.App = {
     this.state.study.priority = priority;
     const priSelect = document.getElementById('study-priority-select');
     if (priSelect) priSelect.value = priority;
-    this.state.study.questions = this.applyPriorityFilterAndSort(
+    let filtered = this.applyPriorityFilterAndSort(
       this.state.study.allChapterQuestions || [],
       priority
     );
+    if (this.state.study.shuffleOptions) {
+      filtered = filtered.map(q => this.shuffleQuestionOptions(q));
+    }
+    this.state.study.questions = filtered;
     this.state.study.currentIndex = 0;
     this.state.study.currentResult = null;
     this.state.study.isFlipped = false;
     if (window.AudioManager) window.AudioManager.playClick();
     this.renderStudyQuestion();
+  },
+
+  toggleShuffleStudyOptions() {
+    this.state.study.shuffleOptions = !this.state.study.shuffleOptions;
+    let filtered = this.applyPriorityFilterAndSort(
+      this.state.study.allChapterQuestions || [],
+      this.state.study.priority
+    );
+    if (this.state.study.shuffleOptions) {
+      filtered = filtered.map(q => this.shuffleQuestionOptions(q));
+      this.showToast('Đã ĐẢO LỘN vị trí đáp án A, B, C, D khi học!');
+    } else {
+      this.showToast('Đã khôi phục vị trí A, B, C, D gốc');
+    }
+    this.state.study.questions = filtered;
+    this.state.study.currentResult = null;
+    this.state.study.isFlipped = false;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderStudyQuestion();
+  },
+
+  startExamFromCurrentStudy() {
+    const { questions, chapter, priority } = this.state.study;
+    if (!questions || questions.length === 0) {
+      this.showToast('Không có câu hỏi nào trong phần đang ôn');
+      return;
+    }
+    const priLabel = priority === 'hard'
+      ? 'Khó phân loại'
+      : (priority === 'longest' ? 'Đáp án dài là đúng' : 'Toàn bộ');
+    this.generateAndStartExam({
+      count: questions.length,
+      mode: 'custom_pool',
+      customPool: questions,
+      chapter,
+      timerMinutes: Math.max(20, Math.round(questions.length * 0.9)),
+      title: `Thi kiểm tra phần vừa ôn: ${chapter} — ${priLabel} (${questions.length} câu • Đã đảo A-B-C-D)`
+    });
   },
 
   setStudyMode(mode) {
@@ -670,7 +881,7 @@ window.App = {
   },
 
   renderStudyQuestion() {
-    const { allChapterQuestions = [], questions, currentIndex, currentResult, mode, isFlipped, showTip, priority } = this.state.study;
+    const { allChapterQuestions = [], questions, currentIndex, currentResult, mode, isFlipped, showTip, priority, chapter, shuffleOptions } = this.state.study;
     const container = document.getElementById('study-question-container');
     if (!container) return;
 
@@ -680,7 +891,10 @@ window.App = {
     const hardCount = allChapterQuestions.filter(q => !q.isLongestCorrect && q.studyPriority !== 'longest').length;
     const longestCount = allChapterQuestions.filter(q => q.isLongestCorrect || q.studyPriority === 'longest').length;
 
+    const chapterGuideHtml = this.renderChapterGuideCard(chapter, true);
+
     const quickBarHtml = `
+      ${chapterGuideHtml}
       <div class="study-quick-bar">
         <div class="study-bar-row">
           <div class="study-pills-group">
@@ -695,6 +909,9 @@ window.App = {
               📏 Học sau: Đáp án dài là đúng (${longestCount})
             </button>
           </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="App.startExamFromCurrentStudy()" title="Tạo bài thi kiểm tra ngay phần đang ôn với câu hỏi và đáp án A, B, C, D đảo vị trí ngẫu nhiên">
+            📝 Thi thử phần đang ôn (${questions.length} câu • Đảo A-B-C-D)
+          </button>
         </div>
         <div class="study-bar-row" style="padding-top: 0.4rem; border-top: 1px dashed var(--border-subtle);">
           <div class="study-pills-group">
@@ -712,11 +929,16 @@ window.App = {
               🗂️ Flashcard
             </button>
           </div>
-          ${mode === 'practice' ? `
-            <button type="button" class="btn btn-sm btn-tip" onclick="App.toggleStudyTip()">
-              💡 ${showTip ? 'Đang bật sẵn Mẹo & Suy luận (Nhấn M để ẩn)' : 'Hiện Mẹo & Suy luận (Phím M)'}
+          <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+            <button type="button" class="study-pill ${shuffleOptions ? 'active' : ''}" onclick="App.toggleShuffleStudyOptions()" title="Đảo vị trí đáp án A, B, C, D để không học vẹt vị trí">
+              🔀 ${shuffleOptions ? 'Đang đảo A-B-C-D' : 'Đảo vị trí A-B-C-D'}
             </button>
-          ` : ''}
+            ${mode === 'practice' ? `
+              <button type="button" class="btn btn-sm btn-tip" onclick="App.toggleStudyTip()">
+                💡 ${showTip ? 'Đang bật Mẹo (Phím M)' : 'Hiện Mẹo (Phím M)'}
+              </button>
+            ` : ''}
+          </div>
         </div>
       </div>
     `;
@@ -907,13 +1129,15 @@ window.App = {
     const q = this.state.study.questions[this.state.study.currentIndex];
     if (window.AudioManager) window.AudioManager.playClick();
 
+    const origSelected = (q.optionKeyMap && q.optionKeyMap[selectedKey]) ? q.optionKeyMap[selectedKey] : selectedKey;
+
     try {
-      const result = await API.recordAnswer(q.id, selectedKey).catch(() => {
+      const apiRes = await API.recordAnswer(q.id, origSelected).catch(() => {
         // Fallback local check
         const isCorrect = selectedKey === q.answer;
         const localWrong = JSON.parse(localStorage.getItem('local_wrong') || '{}');
         const localHistory = JSON.parse(localStorage.getItem('local_history') || '{}');
-        localHistory[q.id] = { lastAnswer: selectedKey, isCorrect };
+        localHistory[q.id] = { lastAnswer: origSelected, isCorrect };
         localStorage.setItem('local_history', JSON.stringify(localHistory));
         if (!isCorrect) {
           localWrong[q.id] = (localWrong[q.id] || 0) + 1;
@@ -921,21 +1145,26 @@ window.App = {
         }
         return {
           questionId: q.id,
-          selectedAnswer: selectedKey,
-          isCorrect,
-          correctAnswer: q.answer,
-          explanation: q.explanation,
-          tip: q.tip,
-          difficulty: q.difficulty
+          isCorrect
         };
       });
 
-      result.explanation = q.explanation || result.explanation;
-      result.tip = q.tip || result.tip;
-      this.state.study.currentResult = result;
-      q.userHistory = { lastAnswer: selectedKey, isCorrect: result.isCorrect };
+      const isCorrect = selectedKey === q.answer;
+      const result = {
+        ...apiRes,
+        questionId: q.id,
+        selectedAnswer: selectedKey,
+        isCorrect,
+        correctAnswer: q.answer,
+        originalAnswer: q.originalAnswer || q.answer,
+        explanation: q.explanation || apiRes.explanation,
+        tip: q.tip || apiRes.tip
+      };
 
-      if (result.isCorrect) {
+      this.state.study.currentResult = result;
+      q.userHistory = { lastAnswer: selectedKey, isCorrect };
+
+      if (isCorrect) {
         if (window.AudioManager) window.AudioManager.playCorrect();
       } else {
         if (window.AudioManager) window.AudioManager.playIncorrect();
@@ -1017,16 +1246,22 @@ window.App = {
     await this.generateAndStartExam({ count, mode, timerMinutes: minutes, title });
   },
 
-  async generateAndStartExam({ count = 100, mode = 'balanced', chapter = null, timerMinutes = 90, title = 'Đề thi 100 câu' }) {
+  async generateAndStartExam({ count = 100, mode = 'balanced', chapter = null, customPool = null, timerMinutes = 90, title = 'Đề thi 100 câu' }) {
     try {
-      this.showToast('Đang tạo đề thi...');
-      let examData = await API.generateExam({ count, mode, chapter }).catch(() => null);
+      this.showToast('Đang tạo đề thi & đảo vị trí A-B-C-D...');
+      let examData = null;
+
+      if (mode !== 'custom_pool') {
+        examData = await API.generateExam({ count, mode, chapter }).catch(() => null);
+      }
 
       if (!examData || !examData.questions || examData.questions.length === 0) {
-        // Fallback local exam generation
+        // Local exam generation
         const allQ = this.getStaticQuestions();
         let pool = [];
-        if (mode === 'chapter' && chapter) {
+        if (mode === 'custom_pool' && Array.isArray(customPool)) {
+          pool = [...customPool];
+        } else if (mode === 'chapter' && chapter) {
           pool = allQ.filter(q => q.chapter.toLowerCase() === chapter.toLowerCase());
         } else if (mode === 'hard') {
           pool = allQ.filter(q => !q.isLongestCorrect && q.studyPriority !== 'longest');
@@ -1035,7 +1270,7 @@ window.App = {
         } else {
           pool = allQ;
         }
-        // Shuffle
+        // Shuffle question order
         pool = [...pool].sort(() => Math.random() - 0.5).slice(0, count);
         examData = {
           examId: 'exam_' + Date.now(),
@@ -1043,11 +1278,17 @@ window.App = {
         };
       }
 
+      // Enrich and SHUFFLE OPTIONS A, B, C, D for every exam question so the user doesn't rely on option position memory
+      const shuffledExamQuestions = this.enrichQuestionsWithTips(examData.questions).map((q, idx) => ({
+        ...this.shuffleQuestionOptions(q),
+        examIndex: idx + 1
+      }));
+
       this.state.exam = {
         active: true,
         examId: examData.examId,
-        title: title || `Đề thi ${examData.questions.length} câu`,
-        questions: examData.questions,
+        title: title || `Đề thi ${shuffledExamQuestions.length} câu`,
+        questions: shuffledExamQuestions,
         currentIndex: 0,
         userAnswers: {},
         flagged: {},
@@ -1059,7 +1300,7 @@ window.App = {
 
       this.startExamTimer();
       this.navigate('exam');
-      this.showToast(`Bắt đầu làm bài! Gồm ${examData.questions.length} câu.`);
+      this.showToast(`Đã tạo đề ${shuffledExamQuestions.length} câu (Đã đảo vị trí đáp án A-B-C-D)!`);
     } catch (err) {
       console.error('Exam generation failed:', err);
     }
@@ -1130,7 +1371,7 @@ window.App = {
       return `
         <button type="button" class="option-row ${isSelected ? 'is-selected' : ''}" onclick="App.selectExamAnswer('${optKey}')">
           <div class="opt-badge">${optKey}</div>
-          <div class="opt-text">${q.options[optKey]}</div>
+          <div class="opt-text">${this.formatOptionText(q.options[optKey])}</div>
         </button>
       `;
     }).join('');
@@ -1144,6 +1385,7 @@ window.App = {
             <span class="tag tag-blue">${q.chapter}</span>
             <span class="tag tag-blue">Câu ${currentIndex + 1} / ${total}</span>
             <span class="tag tag-blue">Gốc #${q.originalNum}</span>
+            <span class="tag tag-purple" title="Các đáp án A, B, C, D đã được đảo vị trí ngẫu nhiên như thi thật">🔀 Đã đảo vị trí A-B-C-D</span>
             <span class="tag tag-amber">${q.difficulty}</span>
           </div>
           <div>
@@ -1257,47 +1499,92 @@ window.App = {
 
   async submitCurrentExam() {
     this.clearExamTimer();
-    const { examId, userAnswers, title, initialTimerSeconds, timerSeconds } = this.state.exam;
+    const { examId, userAnswers, title, initialTimerSeconds, timerSeconds, questions } = this.state.exam;
     const timeSpent = Math.max(0, initialTimerSeconds - timerSeconds);
 
     try {
       this.showToast('Đang chấm điểm...');
-      let result = await API.submitExam({
+
+      // Map shuffled answers back to original option letters for backend persistence
+      const mappedBackendAnswers = {};
+      questions.forEach(q => {
+        const selectedShuffled = (userAnswers[q.id] || '').trim().toUpperCase();
+        if (!selectedShuffled) {
+          mappedBackendAnswers[q.id] = '';
+        } else {
+          mappedBackendAnswers[q.id] = (q.optionKeyMap && q.optionKeyMap[selectedShuffled])
+            ? q.optionKeyMap[selectedShuffled]
+            : selectedShuffled;
+        }
+      });
+
+      await API.submitExam({
         examId,
         timeSpentSeconds: timeSpent,
-        userAnswers,
+        userAnswers: mappedBackendAnswers,
         title
       }).catch(() => null);
 
-      if (!result) {
-        // Fallback local grade
-        const details = this.state.exam.questions.map(q => {
-          const selected = (userAnswers[q.id] || '').trim().toUpperCase();
-          const isCorrect = selected === q.answer.trim().toUpperCase();
-          return {
-            ...q,
-            selectedAnswer: selected,
-            correctAnswer: q.answer,
-            isCorrect,
-            isUnanswered: !selected
-          };
-        });
-        const correctCount = details.filter(d => d.isCorrect).length;
-        const total = details.length;
-        const scorePercent = Math.round((correctCount / total) * 100);
-        result = {
-          examId,
-          title,
-          timeSpentSeconds: timeSpent,
-          total,
-          correctCount,
-          incorrectCount: total - correctCount,
-          unansweredCount: details.filter(d => d.isUnanswered).length,
-          scorePercent,
-          isPassed: scorePercent >= 70,
-          details
+      // Build detailed review using the exact shuffled options A, B, C, D shown during the exam
+      const localWrong = JSON.parse(localStorage.getItem('local_wrong') || '{}');
+      const localHistory = JSON.parse(localStorage.getItem('local_history') || '{}');
+
+      const details = questions.map(q => {
+        const selected = (userAnswers[q.id] || '').trim().toUpperCase();
+        const isUnanswered = !selected;
+        const isCorrect = !isUnanswered && selected === q.answer.trim().toUpperCase();
+
+        if (!isUnanswered) {
+          localHistory[q.id] = { lastAnswer: selected, isCorrect };
+          if (!isCorrect) {
+            localWrong[q.id] = (localWrong[q.id] || 0) + 1;
+          }
+        }
+
+        return {
+          ...q,
+          selectedAnswer: selected,
+          correctAnswer: q.answer,
+          originalAnswer: q.originalAnswer || q.answer,
+          isCorrect,
+          isUnanswered
         };
-      }
+      });
+
+      localStorage.setItem('local_history', JSON.stringify(localHistory));
+      localStorage.setItem('local_wrong', JSON.stringify(localWrong));
+
+      const correctCount = details.filter(d => d.isCorrect).length;
+      const unansweredCount = details.filter(d => d.isUnanswered).length;
+      const total = details.length;
+      const incorrectCount = total - correctCount - unansweredCount;
+      const scorePercent = total ? Math.round((correctCount / total) * 100) : 0;
+
+      const result = {
+        examId,
+        title,
+        timestamp: new Date().toISOString(),
+        timeSpentSeconds: timeSpent,
+        total,
+        correctCount,
+        incorrectCount,
+        unansweredCount,
+        scorePercent,
+        isPassed: scorePercent >= 70,
+        details
+      };
+
+      const localExams = JSON.parse(localStorage.getItem('local_exams') || '[]');
+      localExams.unshift({
+        examId,
+        title,
+        timestamp: result.timestamp,
+        total,
+        correctCount,
+        scorePercent,
+        isPassed: result.isPassed
+      });
+      localStorage.setItem('local_exams', JSON.stringify(localExams.slice(0, 20)));
 
       this.state.exam.active = false;
       this.state.exam.lastResult = result;
@@ -1407,7 +1694,7 @@ window.App = {
               <span class="tag tag-amber">${d.difficulty}</span>
             </div>
             <span style="font-size: 0.775rem; color: var(--text-muted);">
-              Bạn chọn: <strong>${d.selectedAnswer || 'Bỏ qua'}</strong> | Đúng: <strong>${d.correctAnswer}</strong>
+              Bạn chọn: <strong>${d.selectedAnswer || 'Bỏ qua'}</strong> | Đúng: <strong>${d.correctAnswer}</strong> ${d.originalAnswer && d.originalAnswer !== d.correctAnswer ? `(Vị trí gốc: ${d.originalAnswer})` : ''}
             </span>
           </div>
 
