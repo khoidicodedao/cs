@@ -13,6 +13,7 @@ window.App = {
       topic: 'all',
       difficulty: 'all',
       priority: 'smart_order', // 'smart_order' (Khó trước -> Dài sau), 'hard', 'longest', 'original'
+      docFilter: 'all', // 'all', 'not_in_qa', 'in_qa', 'diff_ans'
       mode: 'practice', // 'practice', 'memorize', 'list', 'flashcard'
       allChapterQuestions: [],
       questions: [],
@@ -102,10 +103,22 @@ window.App = {
         tip: staticQ.tip || q.tip || '',
         isLongestCorrect: typeof staticQ.isLongestCorrect === 'boolean' ? staticQ.isLongestCorrect : Boolean(q.isLongestCorrect),
         studyPriority: staticQ.studyPriority || q.studyPriority || (q.isLongestCorrect ? 'longest' : 'hard'),
-        lengthNote: staticQ.lengthNote || q.lengthNote || ''
+        lengthNote: staticQ.lengthNote || q.lengthNote || '',
+        inQaDoc: typeof staticQ.inQaDoc === 'boolean' ? staticQ.inQaDoc : Boolean(q.inQaDoc),
+        qaDocNum: staticQ.qaDocNum || q.qaDocNum || null,
+        altDocDiff: staticQ.altDocDiff || q.altDocDiff || null,
+        optionNotes: q.optionNotes || staticQ.optionNotes || null,
+        multiAnswers: q.multiAnswers || staticQ.multiAnswers || null
       };
       return merged;
     });
+  },
+
+  renderOptionNoteBadge(q, optKey) {
+    const note = q && q.optionNotes && q.optionNotes[optKey];
+    if (!note) return '';
+    const isWarn = note.includes('⚠️');
+    return `<span class="opt-diff-note ${isWarn ? 'is-warn' : 'is-std'}">${this.formatRichText(note)}</span>`;
   },
 
   // Shuffle options A, B, C, D so the user doesn't memorize letter positions (just like the real exam)
@@ -113,11 +126,12 @@ window.App = {
     const bank = this.getStaticQuestions();
     const canonical = bank.find(item => item.id === q.id) || q;
     const origOptions = canonical.options || q.options || {};
+    const origOptionNotes = canonical.optionNotes || q.optionNotes || null;
     const origAnswer = (canonical.answer || q.originalAnswer || q.answer || 'A').trim().toUpperCase();
     const entries = Object.entries(origOptions);
     if (entries.length <= 1) return { ...q };
 
-    const letters = ['A', 'B', 'C', 'D'].slice(0, entries.length);
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F'].slice(0, entries.length);
     let shuffled = [...entries];
 
     // Fisher-Yates shuffle, trying to avoid keeping the exact same order
@@ -131,6 +145,7 @@ window.App = {
     }
 
     const newOptions = {};
+    const newOptionNotes = origOptionNotes ? {} : null;
     const optionKeyMap = {}; // NewLetter -> OriginalLetter
     let newAnswer = origAnswer;
 
@@ -138,6 +153,9 @@ window.App = {
       const newKey = letters[idx];
       newOptions[newKey] = text;
       optionKeyMap[newKey] = origKey;
+      if (origOptionNotes && origOptionNotes[origKey]) {
+        newOptionNotes[newKey] = origOptionNotes[origKey];
+      }
       if (origKey.toUpperCase() === origAnswer) {
         newAnswer = newKey;
       }
@@ -146,6 +164,7 @@ window.App = {
     return {
       ...q,
       options: newOptions,
+      optionNotes: newOptionNotes,
       answer: newAnswer,
       originalAnswer: origAnswer,
       optionKeyMap,
@@ -153,8 +172,15 @@ window.App = {
     };
   },
 
-  applyPriorityFilterAndSort(list = [], priority = 'smart_order') {
-    const enriched = this.enrichQuestionsWithTips(list);
+  applyPriorityFilterAndSort(list = [], priority = 'smart_order', docFilter = 'all') {
+    let enriched = this.enrichQuestionsWithTips(list);
+    if (docFilter === 'not_in_qa') {
+      enriched = enriched.filter(q => !q.inQaDoc);
+    } else if (docFilter === 'in_qa') {
+      enriched = enriched.filter(q => Boolean(q.inQaDoc));
+    } else if (docFilter === 'diff_ans') {
+      enriched = enriched.filter(q => Boolean(q.altDocDiff));
+    }
     if (priority === 'hard') {
       return enriched.filter(q => !q.isLongestCorrect && q.studyPriority !== 'longest');
     }
@@ -795,7 +821,7 @@ window.App = {
         chapter,
         topic: (topic && topic !== 'all') ? topic : undefined,
         difficulty: (difficulty && difficulty !== 'all') ? difficulty : undefined,
-        limit: 500
+        limit: 2000
       }).catch(() => null);
 
       if (res && res.questions && res.questions.length > 0) {
@@ -810,7 +836,7 @@ window.App = {
 
       const enrichedAll = this.enrichQuestionsWithTips(questions);
       this.state.study.allChapterQuestions = enrichedAll;
-      let filtered = this.applyPriorityFilterAndSort(enrichedAll, this.state.study.priority);
+      let filtered = this.applyPriorityFilterAndSort(enrichedAll, this.state.study.priority, this.state.study.docFilter);
       if (this.state.study.shuffleOptions) {
         filtered = filtered.map(q => this.shuffleQuestionOptions(q));
       }
@@ -831,7 +857,26 @@ window.App = {
     if (priSelect) priSelect.value = priority;
     let filtered = this.applyPriorityFilterAndSort(
       this.state.study.allChapterQuestions || [],
-      priority
+      priority,
+      this.state.study.docFilter
+    );
+    if (this.state.study.shuffleOptions) {
+      filtered = filtered.map(q => this.shuffleQuestionOptions(q));
+    }
+    this.state.study.questions = filtered;
+    this.state.study.currentIndex = 0;
+    this.state.study.currentResult = null;
+    this.state.study.isFlipped = false;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderStudyQuestion();
+  },
+
+  setStudyDocFilter(docFilter) {
+    this.state.study.docFilter = docFilter;
+    let filtered = this.applyPriorityFilterAndSort(
+      this.state.study.allChapterQuestions || [],
+      this.state.study.priority,
+      docFilter
     );
     if (this.state.study.shuffleOptions) {
       filtered = filtered.map(q => this.shuffleQuestionOptions(q));
@@ -848,7 +893,8 @@ window.App = {
     this.state.study.shuffleOptions = !this.state.study.shuffleOptions;
     let filtered = this.applyPriorityFilterAndSort(
       this.state.study.allChapterQuestions || [],
-      this.state.study.priority
+      this.state.study.priority,
+      this.state.study.docFilter
     );
     if (this.state.study.shuffleOptions) {
       filtered = filtered.map(q => this.shuffleQuestionOptions(q));
@@ -921,7 +967,7 @@ window.App = {
   },
 
   renderStudyQuestion() {
-    const { allChapterQuestions = [], questions, currentIndex, currentResult, mode, isFlipped, showTip, priority, chapter, shuffleOptions } = this.state.study;
+    const { allChapterQuestions = [], questions, currentIndex, currentResult, mode, isFlipped, showTip, priority, docFilter = 'all', chapter, shuffleOptions } = this.state.study;
     const container = document.getElementById('study-question-container');
     if (!container) return;
 
@@ -930,6 +976,9 @@ window.App = {
     const totalAll = allChapterQuestions.length;
     const hardCount = allChapterQuestions.filter(q => !q.isLongestCorrect && q.studyPriority !== 'longest').length;
     const longestCount = allChapterQuestions.filter(q => q.isLongestCorrect || q.studyPriority === 'longest').length;
+    const notInQaCount = allChapterQuestions.filter(q => !q.inQaDoc).length;
+    const inQaCount = allChapterQuestions.filter(q => Boolean(q.inQaDoc)).length;
+    const diffAnsCount = allChapterQuestions.filter(q => Boolean(q.altDocDiff)).length;
 
     const chapterGuideHtml = this.renderChapterGuideCard(chapter, true);
 
@@ -953,6 +1002,30 @@ window.App = {
             📝 Thi thử phần đang ôn (${questions.length} câu • Đảo A-B-C-D)
           </button>
         </div>
+        ${chapter !== 'Phần bổ sung' ? `
+          <div class="study-bar-row" style="padding-top: 0.4rem; border-top: 1px dashed var(--border-subtle);">
+            <div class="study-pills-group">
+              <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Đối chiếu đề 1109:</span>
+              <button type="button" class="study-pill ${docFilter === 'all' ? 'active' : ''}" onclick="App.setStudyDocFilter('all')">
+                Tất cả chương (${totalAll})
+              </button>
+              <button type="button" class="study-pill ${docFilter === 'not_in_qa' ? 'active' : ''}" onclick="App.setStudyDocFilter('not_in_qa')" title="Các câu có trong bộ đề cũ nhưng KHÔNG có trong file questions_answers.docx">
+                📌 Chỉ có ở bộ đề cũ (${notInQaCount})
+              </button>
+              <button type="button" class="study-pill ${docFilter === 'in_qa' ? 'active' : ''}" onclick="App.setStudyDocFilter('in_qa')" title="Các câu xuất hiện ở cả 2 bộ đề">
+                🔗 Trùng ở cả 2 đề (${inQaCount})
+              </button>
+              ${diffAnsCount > 0 ? `
+                <button type="button" class="study-pill pill-hard ${docFilter === 'diff_ans' ? 'active' : ''}" onclick="App.setStudyDocFilter('diff_ans')" title="Các câu có đáp án khác nhau giữa bộ đề cũ và questions_answers.docx">
+                  ⚠️ Khác đáp án giữa 2 đề (${diffAnsCount})
+                </button>
+              ` : ''}
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.startStudyChapter('Phần bổ sung', 'smart_order')" title="Chuyển sang học 750 câu mới trong questions_answers.docx chưa có ở bộ đề cũ">
+              ➕ Sang Phần bổ sung (750 câu mới)
+            </button>
+          </div>
+        ` : ''}
         <div class="study-bar-row" style="padding-top: 0.4rem; border-top: 1px dashed var(--border-subtle);">
           <div class="study-pills-group">
             <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Cách học:</span>
@@ -1023,7 +1096,7 @@ window.App = {
                 ${Object.keys(item.options).map(k => `
                   <div class="option-row ${k === item.answer ? 'active-correct' : ''}" style="pointer-events: none;">
                     <div class="opt-badge">${k}</div>
-                    <div class="opt-text">${this.formatOptionText(item.options[k])} ${k === item.answer ? '✔' : ''}</div>
+                    <div class="opt-text">${this.formatOptionText(item.options[k])} ${k === item.answer ? '✔' : ''}${this.renderOptionNoteBadge(item, k)}</div>
                   </div>
                 `).join('')}
               </div>
@@ -1082,7 +1155,7 @@ window.App = {
       return `
         <button type="button" class="${rowClass}" ${disabled} onclick="App.handleStudyAnswer('${optKey}')">
           <div class="opt-badge">${optKey}</div>
-          <div class="opt-text">${this.formatOptionText(optVal)}${isLongestBadge}</div>
+          <div class="opt-text">${this.formatOptionText(optVal)}${isLongestBadge}${this.renderOptionNoteBadge(q, optKey)}</div>
         </button>
       `;
     }).join('');
@@ -1111,7 +1184,9 @@ window.App = {
           <div class="header-tags">
             <span class="tag tag-blue">${q.chapter}</span>
             <span class="tag tag-blue">Câu ${currentIndex + 1} / ${total}</span>
-            <span class="tag tag-blue">Gốc #${q.originalNum}</span>
+            <span class="tag tag-blue">Gốc #${q.originalNum}${q.qaDocNum ? ` • Đề 1109 #${q.qaDocNum}` : ''}</span>
+            ${q.altDocDiff ? `<span class="tag tag-red" title="Câu này có đáp án khác nhau giữa bộ đề cũ và questions_answers.docx">⚠️ Khác đáp án ở Đề 1109</span>` : ''}
+            ${!q.inQaDoc ? `<span class="tag tag-amber" title="Câu này có trong bộ đề cũ nhưng không có trong questions_answers.docx">📌 Chỉ có ở bộ đề cũ</span>` : ''}
             ${this.renderPriorityTag(q)}
             ${diffTag}
             ${q.wrongCount > 0 ? `<span class="tag tag-red">Sai ${q.wrongCount} lần</span>` : ''}
@@ -1719,7 +1794,7 @@ window.App = {
         return `
           <div class="${optClass}" style="pointer-events: none;">
             <div class="opt-badge">${optKey}</div>
-            <div class="opt-text">${d.options[optKey]} ${optKey === d.correctAnswer ? '✔' : ''}</div>
+            <div class="opt-text">${d.options[optKey]} ${optKey === d.correctAnswer ? '✔' : ''}${this.renderOptionNoteBadge(d, optKey)}</div>
           </div>
         `;
       }).join('');
@@ -2062,7 +2137,7 @@ window.App = {
               ${Object.keys(q.options).map(k => `
                 <div class="option-row ${k === q.answer ? 'active-correct' : ''}" style="pointer-events: none;">
                   <div class="opt-badge">${k}</div>
-                  <div class="opt-text">${this.formatOptionText(q.options[k])} ${k === q.answer ? '✔' : ''}</div>
+                  <div class="opt-text">${this.formatOptionText(q.options[k])} ${k === q.answer ? '✔' : ''}${this.renderOptionNoteBadge(q, k)}</div>
                 </div>
               `).join('')}
             </div>
