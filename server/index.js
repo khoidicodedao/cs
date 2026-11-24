@@ -176,10 +176,14 @@ app.use((req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
 });
 
-// Start server
-app.listen(PORT, () => {
-  console.log(`=======================================================`);
-  console.log(`🚀 Ứng dụng Ôn thi Phòng thủ Mạng Chuyên sâu Cấp 3 đã khởi chạy!`);
-  console.log(`🌐 Truy cập tại: http://localhost:${PORT}`);
-  console.log(`=======================================================`);
-});
+// Start server when run directly (local development)
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`=======================================================`);
+    console.log(`🚀 Ứng dụng Ôn thi Phòng thủ Mạng Chuyên sâu Cấp 3 đã khởi chạy!`);
+    console.log(`🌐 Truy cập tại: http://localhost:${PORT}`);
+    console.log(`=======================================================`);
+  });
+}
+
+module.exports = app;

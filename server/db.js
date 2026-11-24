@@ -1,14 +1,25 @@
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const QUESTIONS_FILE = path.join(DATA_DIR, 'questions.json');
-const USER_DATA_FILE = path.join(DATA_DIR, 'user_data.json');
 
-// Ensure data directory exists
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+// Check if DATA_DIR is writable (fails on Vercel Serverless read-only environment)
+let isDataDirWritable = false;
+try {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  fs.accessSync(DATA_DIR, fs.constants.W_OK);
+  isDataDirWritable = true;
+} catch (e) {
+  isDataDirWritable = false;
 }
+
+const USER_DATA_FILE = isDataDirWritable
+  ? path.join(DATA_DIR, 'user_data.json')
+  : path.join(os.tmpdir(), 'user_data.json');
 
 // Load questions
 let questions = [];
@@ -22,9 +33,15 @@ function reloadQuestionsIfNeeded() {
         questions = JSON.parse(fs.readFileSync(QUESTIONS_FILE, 'utf8'));
         questionsMtime = stat.mtimeMs;
       }
+    } else {
+      questions = require('../data/questions.json');
     }
   } catch (e) {
-    console.error('Error reloading questions.json:', e);
+    try {
+      questions = require('../data/questions.json');
+    } catch (err) {
+      console.error('Error reloading questions.json:', err);
+    }
   }
 }
 
@@ -46,8 +63,21 @@ function loadUserData() {
   };
 
   if (!fs.existsSync(USER_DATA_FILE)) {
-    saveUserData(defaultData);
-    return defaultData;
+    // If running in tmpdir, attempt seeding from bundled data/user_data.json
+    const bundledUserData = path.join(DATA_DIR, 'user_data.json');
+    if (!isDataDirWritable && fs.existsSync(bundledUserData)) {
+      try {
+        const initial = fs.readFileSync(bundledUserData, 'utf8');
+        fs.writeFileSync(USER_DATA_FILE, initial, 'utf8');
+        return JSON.parse(initial);
+      } catch (e) {
+        saveUserData(defaultData);
+        return defaultData;
+      }
+    } else {
+      saveUserData(defaultData);
+      return defaultData;
+    }
   }
 
   try {
@@ -66,11 +96,15 @@ function loadUserData() {
   }
 }
 
-// Save user data atomically
+// Save user data atomically and safely
 function saveUserData(data) {
-  const tempFile = `${USER_DATA_FILE}.tmp`;
-  fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tempFile, USER_DATA_FILE);
+  try {
+    const tempFile = `${USER_DATA_FILE}.tmp`;
+    fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), 'utf8');
+    fs.renameSync(tempFile, USER_DATA_FILE);
+  } catch (err) {
+    console.error('Error saving user data:', err);
+  }
 }
 
 // Shuffle array utility (Fisher-Yates)
