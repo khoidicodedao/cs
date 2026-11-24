@@ -86,7 +86,16 @@ window.App = {
 
   // Fallback to static QUESTION_BANK if backend is not reachable
   getStaticQuestions() {
-    return window.QUESTION_BANK || [];
+    const raw = window.QUESTION_BANK || [];
+    const localWrong = JSON.parse(localStorage.getItem('local_wrong') || '{}');
+    const localBookmarks = JSON.parse(localStorage.getItem('local_bookmarks') || '{}');
+    const localHistory = JSON.parse(localStorage.getItem('local_history') || '{}');
+    return raw.map(q => ({
+      ...q,
+      isBookmarked: Boolean(localBookmarks[q.id]),
+      wrongCount: localWrong[q.id] || 0,
+      userHistory: localHistory[q.id] || null
+    }));
   },
 
   enrichQuestionsWithTips(list = []) {
@@ -317,11 +326,12 @@ window.App = {
     }));
 
     const totalAnswered = Object.keys(localHistory).length;
+    const totalCorrect = Object.values(localHistory).filter(h => h && h.isCorrect).length;
     this.state.stats = {
       totalQuestions: questions.length,
       answeredCount: totalAnswered,
       coveragePercent: questions.length ? Math.round((totalAnswered / questions.length) * 100) : 0,
-      accuracyPercent: 0,
+      accuracyPercent: totalAnswered ? Math.round((totalCorrect / totalAnswered) * 100) : 0,
       wrongQuestionsCount: Object.keys(localWrong).length,
       bookmarksCount: Object.keys(localBookmarks).length,
       examsCompleted: JSON.parse(localStorage.getItem('local_exams') || '[]').length,
