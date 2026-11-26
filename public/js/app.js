@@ -1019,78 +1019,86 @@ window.App = {
     const chapterGuideHtml = this.renderChapterGuideCard(chapter, true);
 
     const quickBarHtml = `
-      ${chapterGuideHtml}
-      <div class="study-quick-bar">
-        <div class="study-bar-row">
-          <div class="study-pills-group">
-            <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Chọn phần ôn:</span>
-            <button type="button" class="study-pill ${priority === 'smart_order' ? 'active' : ''}" onclick="App.setStudyPriority('smart_order')">
-              ⚡ Tất cả (${totalAll} • Khó trước, Dài sau)
-            </button>
-            <button type="button" class="study-pill pill-hard ${priority === 'hard' ? 'active' : ''}" onclick="App.setStudyPriority('hard')">
-              🔥 Học nhanh: Khó phân loại (${hardCount})
-            </button>
-            <button type="button" class="study-pill pill-longest ${priority === 'longest' ? 'active' : ''}" onclick="App.setStudyPriority('longest')">
-              📏 Học sau: Đáp án dài là đúng (${longestCount})
+      <div class="desktop-quick-bar-wrapper">
+        ${chapterGuideHtml}
+        <div class="study-quick-bar">
+          <div class="study-bar-row">
+            <div class="study-pills-group">
+              <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Chọn phần ôn:</span>
+              <button type="button" class="study-pill ${priority === 'smart_order' ? 'active' : ''}" onclick="App.setStudyPriority('smart_order')">
+                ⚡ Tất cả (${totalAll} • Khó trước, Dài sau)
+              </button>
+              <button type="button" class="study-pill pill-hard ${priority === 'hard' ? 'active' : ''}" onclick="App.setStudyPriority('hard')">
+                🔥 Học nhanh: Khó phân loại (${hardCount})
+              </button>
+              <button type="button" class="study-pill pill-longest ${priority === 'longest' ? 'active' : ''}" onclick="App.setStudyPriority('longest')">
+                📏 Học sau: Đáp án dài là đúng (${longestCount})
+              </button>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="App.startExamFromCurrentStudy()" title="Tạo bài thi kiểm tra ngay phần đang ôn với câu hỏi và đáp án A, B, C, D đảo vị trí ngẫu nhiên">
+              📝 Thi thử phần đang ôn (${questions.length} câu • Đảo A-B-C-D)
             </button>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" onclick="App.startExamFromCurrentStudy()" title="Tạo bài thi kiểm tra ngay phần đang ôn với câu hỏi và đáp án A, B, C, D đảo vị trí ngẫu nhiên">
-            📝 Thi thử phần đang ôn (${questions.length} câu • Đảo A-B-C-D)
-          </button>
-        </div>
-        ${chapter !== 'Phần bổ sung' ? `
+          ${chapter !== 'Phần bổ sung' ? `
+            <div class="study-bar-row" style="padding-top: 0.4rem; border-top: 1px dashed var(--border-subtle);">
+              <div class="study-pills-group">
+                <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Đối chiếu đề 1109:</span>
+                <button type="button" class="study-pill ${docFilter === 'all' ? 'active' : ''}" onclick="App.setStudyDocFilter('all')">
+                  Tất cả chương (${totalAll})
+                </button>
+                <button type="button" class="study-pill ${docFilter === 'not_in_qa' ? 'active' : ''}" onclick="App.setStudyDocFilter('not_in_qa')" title="Các câu có trong bộ đề cũ nhưng KHÔNG có trong file questions_answers.docx">
+                  📌 Chỉ có ở bộ đề cũ (${notInQaCount})
+                </button>
+                <button type="button" class="study-pill ${docFilter === 'in_qa' ? 'active' : ''}" onclick="App.setStudyDocFilter('in_qa')" title="Các câu xuất hiện ở cả 2 bộ đề">
+                  🔗 Trùng ở cả 2 đề (${inQaCount})
+                </button>
+                ${diffAnsCount > 0 ? `
+                  <button type="button" class="study-pill pill-hard ${docFilter === 'diff_ans' ? 'active' : ''}" onclick="App.setStudyDocFilter('diff_ans')" title="Các câu có đáp án khác nhau giữa bộ đề cũ và questions_answers.docx">
+                    ⚠️ Khác đáp án giữa 2 đề (${diffAnsCount})
+                  </button>
+                ` : ''}
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.startStudyChapter('Phần bổ sung', 'smart_order')" title="Chuyển sang học 750 câu mới trong questions_answers.docx chưa có ở bộ đề cũ">
+                ➕ Sang Phần bổ sung (750 câu mới)
+              </button>
+            </div>
+          ` : ''}
           <div class="study-bar-row" style="padding-top: 0.4rem; border-top: 1px dashed var(--border-subtle);">
             <div class="study-pills-group">
-              <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Đối chiếu đề 1109:</span>
-              <button type="button" class="study-pill ${docFilter === 'all' ? 'active' : ''}" onclick="App.setStudyDocFilter('all')">
-                Tất cả chương (${totalAll})
+              <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Cách học:</span>
+              <button type="button" class="study-pill ${mode === 'practice' ? 'active' : ''}" onclick="App.setStudyMode('practice')">
+                🎯 Luyện tập + Mẹo nhớ
               </button>
-              <button type="button" class="study-pill ${docFilter === 'not_in_qa' ? 'active' : ''}" onclick="App.setStudyDocFilter('not_in_qa')" title="Các câu có trong bộ đề cũ nhưng KHÔNG có trong file questions_answers.docx">
-                📌 Chỉ có ở bộ đề cũ (${notInQaCount})
+              <button type="button" class="study-pill ${mode === 'memorize' ? 'active' : ''}" onclick="App.setStudyMode('memorize')">
+                📖 Học thuộc nhanh (Hiện sẵn Đáp án)
               </button>
-              <button type="button" class="study-pill ${docFilter === 'in_qa' ? 'active' : ''}" onclick="App.setStudyDocFilter('in_qa')" title="Các câu xuất hiện ở cả 2 bộ đề">
-                🔗 Trùng ở cả 2 đề (${inQaCount})
+              <button type="button" class="study-pill ${mode === 'list' ? 'active' : ''}" onclick="App.setStudyMode('list')">
+                📋 Xem danh sách (${questions.length} câu)
               </button>
-              ${diffAnsCount > 0 ? `
-                <button type="button" class="study-pill pill-hard ${docFilter === 'diff_ans' ? 'active' : ''}" onclick="App.setStudyDocFilter('diff_ans')" title="Các câu có đáp án khác nhau giữa bộ đề cũ và questions_answers.docx">
-                  ⚠️ Khác đáp án giữa 2 đề (${diffAnsCount})
+              <button type="button" class="study-pill ${mode === 'flashcard' ? 'active' : ''}" onclick="App.setStudyMode('flashcard')">
+                🗂️ Flashcard
+              </button>
+            </div>
+            <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+              <button type="button" class="study-pill ${shuffleOptions ? 'active' : ''}" onclick="App.toggleShuffleStudyOptions()" title="Đảo vị trí đáp án A, B, C, D để không học vẹt vị trí">
+                🔀 ${shuffleOptions ? 'Đang đảo A-B-C-D' : 'Đảo vị trí A-B-C-D'}
+              </button>
+              ${mode === 'practice' ? `
+                <button type="button" class="btn btn-sm btn-tip" onclick="App.toggleStudyTip()">
+                  💡 ${showTip ? 'Đang bật Mẹo (Phím M)' : 'Hiện Mẹo (Phím M)'}
                 </button>
               ` : ''}
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="App.startStudyChapter('Phần bổ sung', 'smart_order')" title="Chuyển sang học 750 câu mới trong questions_answers.docx chưa có ở bộ đề cũ">
-              ➕ Sang Phần bổ sung (750 câu mới)
-            </button>
-          </div>
-        ` : ''}
-        <div class="study-bar-row" style="padding-top: 0.4rem; border-top: 1px dashed var(--border-subtle);">
-          <div class="study-pills-group">
-            <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Cách học:</span>
-            <button type="button" class="study-pill ${mode === 'practice' ? 'active' : ''}" onclick="App.setStudyMode('practice')">
-              🎯 Luyện tập + Mẹo nhớ
-            </button>
-            <button type="button" class="study-pill ${mode === 'memorize' ? 'active' : ''}" onclick="App.setStudyMode('memorize')">
-              📖 Học thuộc nhanh (Hiện sẵn Đáp án)
-            </button>
-            <button type="button" class="study-pill ${mode === 'list' ? 'active' : ''}" onclick="App.setStudyMode('list')">
-              📋 Xem danh sách (${questions.length} câu)
-            </button>
-            <button type="button" class="study-pill ${mode === 'flashcard' ? 'active' : ''}" onclick="App.setStudyMode('flashcard')">
-              🗂️ Flashcard
-            </button>
-          </div>
-          <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
-            <button type="button" class="study-pill ${shuffleOptions ? 'active' : ''}" onclick="App.toggleShuffleStudyOptions()" title="Đảo vị trí đáp án A, B, C, D để không học vẹt vị trí">
-              🔀 ${shuffleOptions ? 'Đang đảo A-B-C-D' : 'Đảo vị trí A-B-C-D'}
-            </button>
-            ${mode === 'practice' ? `
-              <button type="button" class="btn btn-sm btn-tip" onclick="App.toggleStudyTip()">
-                💡 ${showTip ? 'Đang bật Mẹo (Phím M)' : 'Hiện Mẹo (Phím M)'}
-              </button>
-            ` : ''}
           </div>
         </div>
       </div>
     `;
+
+    const inlineGuideHtml = this.state.study.showChapterGuide ? `
+      <div class="study-guide-modal-wrap" style="margin-bottom: 0.85rem;">
+        ${chapterGuideHtml}
+      </div>
+    ` : '';
 
     if (!questions || questions.length === 0) {
       container.innerHTML = `
@@ -1215,6 +1223,7 @@ window.App = {
 
     container.innerHTML = `
       ${quickBarHtml}
+      ${inlineGuideHtml}
       <div class="card-question">
         <div class="question-header">
           <div class="header-tags">

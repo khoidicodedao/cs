@@ -92,6 +92,15 @@
   padding: 0;
 }
 
+html, body {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden !important;
+  margin: 0;
+  padding: 0;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   font-family: var(--font-family);
   background-color: var(--bg-app);
@@ -122,6 +131,15 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 1.5rem;
+}
+
+.header-brand-row {
+  display: contents;
+}
+
+.header-nav-wrap {
+  display: flex;
+  align-items: center;
 }
 
 .brand-link {
@@ -630,32 +648,170 @@ body {
 }
 
 @media (max-width: 880px) {
+  html, body {
+    width: 100% !important;
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+  }
+
+  /* 1. Header & Navigation Mobile Styling */
+  .header-inner {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 0.5rem 0.75rem 0.35rem !important;
+    gap: 0.35rem !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+  }
+
+  .header-brand-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+  }
+
+  .brand-logo-icon {
+    width: 30px !important;
+    height: 30px !important;
+  }
+  .brand-logo-icon svg {
+    width: 17px !important;
+    height: 17px !important;
+  }
+
+  .brand-info h1 {
+    font-size: 0.85rem !important;
+    line-height: 1.15 !important;
+  }
+
+  .brand-info span {
+    font-size: 0.68rem !important;
+  }
+
+  .header-nav-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    margin: 0 !important;
+    padding: 0 0 2px 0 !important;
+  }
+
+  .header-nav-wrap::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  .app-nav {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 0.25rem !important;
+    width: max-content !important;
+    padding: 0.1rem 0 !important;
+  }
+
+  .nav-link {
+    padding: 0.35rem 0.65rem !important;
+    font-size: 0.75rem !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    gap: 0.3rem !important;
+    border-radius: var(--radius-sm) !important;
+  }
+
+  .nav-link svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
+
+  /* 2. Main App Container Mobile Styling */
+  .app-main {
+    padding: 0.65rem 0.65rem 2.5rem !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+  }
+
+  /* 3. Dashboard Mobile Styling */
+  .bento-hero {
+    padding: 1.15rem 1rem !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    border-radius: var(--radius-md) !important;
+  }
+  .bento-hero h2 {
+    font-size: 1.15rem !important;
+    line-height: 1.3 !important;
+  }
+  .bento-hero p {
+    font-size: 0.8rem !important;
+    margin-bottom: 1rem !important;
+  }
+  .bento-actions {
+    flex-direction: column !important;
+    width: 100% !important;
+    gap: 0.45rem !important;
+  }
+  .bento-actions .btn {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  .bento-stats {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 0.5rem !important;
+    width: 100% !important;
+  }
+  .bento-stat-card {
+    padding: 0.7rem 0.75rem !important;
+  }
+  .bento-stat-value {
+    font-size: 1.35rem !important;
+  }
+  .bento-stat-sub {
+    font-size: 0.7rem !important;
+  }
+
+  .chapters-bento-grid {
+    grid-template-columns: 1fr !important;
+    gap: 0.75rem !important;
+    width: 100% !important;
+  }
+  .chapter-tile {
+    padding: 1rem 0.95rem !important;
+  }
+
+  /* 4. Study Layout & Sidebar Mobile Accordion */
   .study-layout {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
+    grid-template-columns: 1fr !important;
+    gap: 0.65rem !important;
+    width: 100% !important;
   }
 
   .sidebar-card {
     position: static !important;
     top: auto !important;
-    padding: 0.65rem 0.85rem;
-    border-radius: var(--radius-sm);
-    margin-bottom: 0.25rem;
+    padding: 0.65rem 0.85rem !important;
+    border-radius: var(--radius-md) !important;
+    margin-bottom: 0.25rem !important;
+    width: 100% !important;
   }
 
   .sidebar-header-toggle {
-    cursor: pointer;
-    user-select: none;
+    cursor: pointer !important;
+    user-select: none !important;
   }
 
   .sidebar-subheading {
-    display: block;
+    display: block !important;
   }
 
   .sidebar-toggle-btn {
-    display: inline-flex;
-    padding: 0.25rem 0.6rem;
-    font-size: 0.72rem;
+    display: inline-flex !important;
+    padding: 0.25rem 0.6rem !important;
+    font-size: 0.72rem !important;
   }
 
   .sidebar-shortcuts-info {
@@ -670,62 +826,59 @@ body {
   }
 
   .sidebar-card.open .sidebar-content {
-    display: block;
+    display: block !important;
     animation: fadeInDown 0.18s ease-out;
   }
 
   .study-mini-palette {
     grid-template-columns: repeat(8, 1fr) !important;
-    max-height: 180px;
+    max-height: 180px !important;
   }
 
-  /* Quick Bar Mobile Swiper */
-  .study-quick-bar {
-    padding: 0.5rem 0.65rem !important;
-    gap: 0.4rem !important;
-  }
-  .study-bar-row {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 0.35rem !important;
-  }
-  .study-pills-group {
-    display: flex !important;
-    align-items: center !important;
-    overflow-x: auto !important;
-    white-space: nowrap !important;
-    flex-wrap: nowrap !important;
-    gap: 0.35rem !important;
-    padding-bottom: 4px !important;
-    -webkit-overflow-scrolling: touch !important;
-    scrollbar-width: none !important;
-  }
-  .study-pills-group::-webkit-scrollbar {
+  /* 5. Hide redundant quick bar wrapper on mobile - prioritizing the Question */
+  .desktop-quick-bar-wrapper {
     display: none !important;
   }
-  .study-pill {
-    flex-shrink: 0 !important;
-    padding: 0.32rem 0.6rem !important;
-    font-size: 0.73rem !important;
-  }
-  .study-bar-row > .btn {
-    width: 100% !important;
-    text-align: center !important;
-    justify-content: center !important;
-  }
 
-  /* Question Card Mobile Touch Optimization */
+  /* 6. Question Card & Options Mobile Touch Ergonomics */
+  .question-container {
+    width: 100% !important;
+  }
   .card-question {
-    padding: 0.95rem 0.85rem !important;
+    padding: 1rem 0.9rem !important;
     border-radius: var(--radius-md) !important;
+    width: 100% !important;
+  }
+  .question-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0.4rem !important;
+  }
+  .header-tags {
+    gap: 0.25rem !important;
+  }
+  .header-tags .tag {
+    font-size: 0.7rem !important;
+    padding: 0.15rem 0.4rem !important;
+  }
+  .question-topic {
+    font-size: 0.74rem !important;
   }
   .question-body {
-    font-size: 0.925rem !important;
-    line-height: 1.5 !important;
+    font-size: 0.95rem !important;
+    line-height: 1.52 !important;
+    margin-bottom: 0.85rem !important;
+  }
+  .exhibit-img {
+    max-height: 220px !important;
+  }
+  .options-stack {
+    gap: 0.5rem !important;
   }
   .option-row {
     padding: 0.65rem 0.75rem !important;
-    min-height: 44px !important;
+    min-height: 48px !important;
+    border-radius: var(--radius-sm) !important;
   }
   .opt-badge {
     width: 28px !important;
@@ -737,38 +890,60 @@ body {
     font-size: 0.875rem !important;
     line-height: 1.45 !important;
   }
+
+  /* Knowledge & Explanation Boxes on mobile */
+  .knowledge-box {
+    padding: 0.75rem 0.85rem !important;
+    font-size: 0.82rem !important;
+    line-height: 1.48 !important;
+  }
+
+  /* Question Bottom Navigation Toolbar */
   .question-toolbar {
     flex-wrap: wrap !important;
     gap: 0.5rem !important;
+    margin-top: 1rem !important;
+    padding-top: 0.75rem !important;
   }
   .question-toolbar .btn {
     flex: 1 !important;
-    min-height: 42px !important;
+    min-height: 44px !important;
     font-size: 0.85rem !important;
+    font-weight: 700 !important;
     justify-content: center !important;
   }
   .question-toolbar span {
     width: 100% !important;
     text-align: center !important;
     order: -1 !important;
-    font-size: 0.76rem !important;
+    font-size: 0.75rem !important;
+    color: var(--text-muted) !important;
   }
 
-  /* Chapter Guide Banner Mobile */
+  /* Chapter Guide Modal / Inline on mobile */
   .study-guide-banner {
-    padding: 0.6rem 0.75rem !important;
+    padding: 0.65rem 0.85rem !important;
+    border-radius: var(--radius-sm) !important;
   }
   .study-guide-title {
     font-size: 0.8rem !important;
   }
-  .study-guide-header .btn {
-    font-size: 0.72rem !important;
-    padding: 0.3rem 0.55rem !important;
-    width: 100% !important;
-    justify-content: center !important;
-  }
   .golden-signs-grid {
     grid-template-columns: 1fr !important;
+  }
+
+  /* Exam Screen on Mobile */
+  .exam-screen {
+    grid-template-columns: 1fr !important;
+    gap: 0.75rem !important;
+  }
+  .palette-wrap {
+    position: static !important;
+    top: auto !important;
+  }
+  .grid-palette {
+    grid-template-columns: repeat(8, 1fr) !important;
+    max-height: 180px !important;
   }
 }
 
@@ -1641,22 +1816,4 @@ body {
   background: rgba(16, 185, 129, 0.14);
   color: var(--color-success-text);
   border: 1px solid rgba(16, 185, 129, 0.45);
-}
-
-@media (max-width: 768px) {
-  .header-inner {
-    flex-wrap: wrap;
-    padding: 0.5rem 1rem;
-  }
-  .app-nav {
-    order: 3;
-    width: 100%;
-    overflow-x: auto;
-    padding-bottom: 0.25rem;
-  }
-  .bento-hero {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 1.25rem;
-  }
 }
