@@ -1442,6 +1442,34 @@ body {
   color: #7c3aed;
 }
 
+.opt-diff-note {
+  display: inline-block;
+  margin-left: 0.45rem;
+  margin-top: 0.2rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.opt-diff-note.is-warn {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+}
+
+[data-theme="dark"] .opt-diff-note.is-warn {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fbbf24;
+}
+
+.opt-diff-note.is-std {
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--color-success-text);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+}
+
 @media (max-width: 768px) {
   .header-inner {
     flex-wrap: wrap;

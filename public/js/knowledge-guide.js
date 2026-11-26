@@ -692,5 +692,37 @@ window.CHAPTER_GUIDES = {
         }
       ]
     }
+  },
+
+  "Phần bổ sung": {
+    title: "Phần bổ sung — 750 Câu Mới Từ Bộ Đề questions_answers.docx (1.109 câu)",
+    overview: "Chương này tổng hợp toàn bộ 750 câu hỏi mới xuất hiện trong tệp <code>questions_answers.docx</code> mà bộ đề chuẩn 701 câu chưa có (đã được tự động phân loại thành 9 nhóm chủ đề con từ CCNA, CEH, Cloud+, CSA, CTIA, CHFI, ECIH, GCFE đến GCIA và tách rõ 606 câu Khó phân loại + 114 câu Đáp án dài là đúng).",
+    goldenSigns: [
+      {
+        sign: "3 Câu Trùng Nhưng Khác Đáp Án Giữa 2 Bộ Đề",
+        meaning: "Đã gắn nhãn cảnh báo màu cam trực tiếp bên cạnh đáp án ở 3 câu: <strong>CCNA Câu #7</strong> (Bộ cũ chọn <code>interface gi0/0 no cdp run</code> vs Đề 1109 Câu #680 chọn <code>interface gi0/1 no cdp enable</code>), <strong>CEH Câu #41</strong> (Bộ cũ chọn <code>RADIUS</code> vs Đề 1109 Câu #873 chọn <code>NTLM</code>), <strong>CTIA Câu #2</strong> (Bộ cũ chọn <code>Technical</code> vs Đề 1109 Câu #836 chọn <code>Tactical</code>).",
+        accuracy: "Lấy bộ cũ làm chuẩn + Hiện chú ý"
+      },
+      {
+        sign: "114 Câu Đáp Án Dài Nhất Là Đúng",
+        meaning: "Trong 750 câu bổ sung, có 114 câu có đáp án đúng dài vượt trội (chứa giải thích đầy đủ nguyên nhân). Hệ thống đã tự động xếp 114 câu này vào nhóm <strong>📏 Học sau: Đáp án dài là đúng</strong>.",
+        accuracy: "114 câu trong Phần bổ sung"
+      },
+      {
+        sign: "Lọc Theo Từng Chuyên Đề Trong Phần Bổ Sung",
+        meaning: "Bạn có thể dùng ô <strong>Chủ đề</strong> ở thanh lọc phía trên để học riêng từng mảng trong 750 câu bổ sung: CEH (379 câu), Cloud+ (80 câu), CHFI (58 câu), CCNA (53 câu), GCIA (51 câu), CTIA (31 câu), ECIH (25 câu), GCFE (25 câu), CSA (18 câu).",
+        accuracy: "Đủ 9 mảng chuyên đề"
+      }
+    ],
+    coreTopics: [
+      {
+        topic: "1. Chi tiết 3 Câu Có Đáp Án Khác Nhau Giữa Bộ Đề Cũ (Chuẩn) & questions_answers.docx",
+        points: [
+          "<strong>1. CCNA Câu #7 (Tắt CDP trên cổng 10.0.0.2/30):</strong> Bộ đề cũ chọn <strong>B (<code>interface gi0/0</code> + <code>no cdp run</code>)</strong> vì IP cuối của dải <code>10.0.0.0/30</code> là <code>.2</code> nằm trên cổng <code>gi0/0</code>; trong khi file <code>questions_answers.docx</code> (Câu #680) chọn <strong>A (<code>interface gi0/1</code> + <code>no cdp enable</code>)</strong>.",
+          "<strong>2. CEH Câu #41 (Bảo vệ dịch vụ LDAP chống truy vấn nặc danh):</strong> Bộ đề cũ chọn <strong>B (<code>RADIUS</code>)</strong>; trong khi file <code>questions_answers.docx</code> (Câu #873) chọn <strong>D (<code>NTLM</code>)</strong>.",
+          "<strong>3. CTIA Câu #2 (Alice chia sẻ thông tin cho SOC/NOC managers):</strong> Bộ đề cũ chọn <strong>C (<code>Technical threat intelligence</code>)</strong>; trong khi file <code>questions_answers.docx</code> (Câu #836) chọn <strong>B (<code>Tactical threat intelligence</code>)</strong>."
+        ]
+      }
+    ]
   }
 };

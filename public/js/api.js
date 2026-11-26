@@ -9,99 +9,91 @@ function cleanQueryParams(params = {}) {
   return new URLSearchParams(clean).toString();
 }
 
-// API Client for the application
+// API Client for the application (auto-switches to 0ms static mode on static hosting like Netlify/Vercel/GitHub Pages)
 const API = {
-  async getStats() {
-    const res = await fetch('/api/stats');
+  staticOnly: false,
+
+  async _fetchJson(url, options) {
+    if (this.staticOnly) {
+      throw new Error('STATIC_MODE');
+    }
+    const res = await fetch(url, options);
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      if (res.status === 404 || res.status === 405 || !contentType.includes('application/json')) {
+        this.staticOnly = true;
+      }
+      throw new Error(`HTTP_${res.status}`);
+    }
     const json = await res.json();
     return json.data;
   },
 
+  async getStats() {
+    return this._fetchJson('/api/stats');
+  },
+
   async getChapters() {
-    const res = await fetch('/api/chapters');
-    const json = await res.json();
-    return json.data;
+    return this._fetchJson('/api/chapters');
   },
 
   async getQuestions(params = {}) {
     const query = cleanQueryParams(params);
-    const res = await fetch(`/api/questions?${query}`);
-    const json = await res.json();
-    return json.data;
+    return this._fetchJson(`/api/questions?${query}`);
   },
 
   async getQuestion(id) {
-    const res = await fetch(`/api/question/${id}`);
-    const json = await res.json();
-    return json.data;
+    return this._fetchJson(`/api/question/${id}`);
   },
 
   async recordAnswer(questionId, selectedAnswer) {
-    const res = await fetch('/api/answer', {
+    return this._fetchJson('/api/answer', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ questionId, selectedAnswer })
     });
-    const json = await res.json();
-    return json.data;
   },
 
   async toggleBookmark(questionId) {
-    const res = await fetch(`/api/bookmark/${questionId}`, { method: 'POST' });
-    const json = await res.json();
-    return json.data;
+    return this._fetchJson(`/api/bookmark/${questionId}`, { method: 'POST' });
   },
 
   async getBookmarks(params = {}) {
     const query = cleanQueryParams(params);
-    const res = await fetch(`/api/bookmarks?${query}`);
-    const json = await res.json();
-    return json.data;
+    return this._fetchJson(`/api/bookmarks?${query}`);
   },
 
   async getWrongQuestions(params = {}) {
     const query = cleanQueryParams(params);
-    const res = await fetch(`/api/wrong-questions?${query}`);
-    const json = await res.json();
-    return json.data;
+    return this._fetchJson(`/api/wrong-questions?${query}`);
   },
 
   async removeWrongQuestion(questionId) {
-    const res = await fetch(`/api/wrong-questions/${questionId}`, { method: 'DELETE' });
-    const json = await res.json();
-    return json.data;
+    return this._fetchJson(`/api/wrong-questions/${questionId}`, { method: 'DELETE' });
   },
 
   async generateExam(options = {}) {
-    const res = await fetch('/api/exam/generate', {
+    return this._fetchJson('/api/exam/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(options)
     });
-    const json = await res.json();
-    return json.data;
   },
 
   async submitExam(data) {
-    const res = await fetch('/api/exam/submit', {
+    return this._fetchJson('/api/exam/submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
-    const json = await res.json();
-    return json.data;
   },
 
   async getExamHistory() {
-    const res = await fetch('/api/exam/history');
-    const json = await res.json();
-    return json.data;
+    return this._fetchJson('/api/exam/history');
   },
 
   async resetData() {
-    const res = await fetch('/api/reset', { method: 'POST' });
-    const json = await res.json();
-    return json.data;
+    return this._fetchJson('/api/reset', { method: 'POST' });
   }
 };
 
