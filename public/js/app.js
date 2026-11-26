@@ -21,7 +21,7 @@ window.App = {
       currentResult: null,
       isFlipped: false,
       showTip: true, // Mặc định hiển thị sẵn Mẹo nhớ nhanh & Suy luận ở lúc học để dễ nhớ
-      showChapterGuide: true, // Hiển thị khung Kiến thức & Dấu hiệu đáp án hay đúng của chương
+      showChapterGuide: false, // Mặc định thu gọn cẩm nang để ưu tiên hiện câu hỏi ngay lập tức trên điện thoại
       shuffleOptions: false // Cho phép đảo vị trí A, B, C, D ngay lúc luyện tập
     },
 
@@ -557,6 +557,26 @@ window.App = {
     this.renderStudyQuestion();
   },
 
+  toggleMobileSidebar() {
+    const sidebar = document.getElementById('study-sidebar');
+    const btn = document.getElementById('study-sidebar-toggle-btn');
+    if (!sidebar) return;
+    const isOpen = sidebar.classList.toggle('open');
+    if (btn) {
+      btn.textContent = isOpen ? 'Thu gọn ▲' : 'Mở bộ lọc ▼';
+    }
+    if (window.AudioManager) window.AudioManager.playClick();
+  },
+
+  closeMobileSidebar() {
+    const sidebar = document.getElementById('study-sidebar');
+    const btn = document.getElementById('study-sidebar-toggle-btn');
+    if (sidebar && sidebar.classList.contains('open')) {
+      sidebar.classList.remove('open');
+      if (btn) btn.textContent = 'Mở bộ lọc ▼';
+    }
+  },
+
   // Theme & Audio toggle
   applyTheme(theme) {
     this.state.theme = theme;
@@ -952,6 +972,7 @@ window.App = {
     this.state.study.currentIndex = idx;
     this.state.study.currentResult = null;
     this.state.study.isFlipped = false;
+    this.closeMobileSidebar();
     if (window.AudioManager) window.AudioManager.playClick();
     this.renderStudyQuestion();
   },
@@ -959,10 +980,15 @@ window.App = {
   renderStudySidebarPalette() {
     const paletteEl = document.getElementById('study-sidebar-palette');
     const summaryEl = document.getElementById('study-palette-summary');
+    const subEl = document.getElementById('mobile-sidebar-subtitle');
     if (!paletteEl) return;
 
-    const { questions, currentIndex } = this.state.study;
+    const { questions, currentIndex, chapter, priority } = this.state.study;
     if (summaryEl) summaryEl.textContent = `${questions.length} câu`;
+    if (subEl) {
+      const priText = priority === 'hard' ? 'Khó học trước' : (priority === 'longest' ? 'Dài là đúng' : 'Tất cả');
+      subEl.textContent = `${chapter} • ${questions.length} câu • ${priText}`;
+    }
 
     paletteEl.innerHTML = questions.map((q, idx) => {
       const isLong = q.isLongestCorrect || q.studyPriority === 'longest';
@@ -2229,20 +2255,25 @@ window.App = {
     document.getElementById('study-chapter-select')?.addEventListener('change', (e) => {
       this.state.study.chapter = e.target.value;
       this.state.study.topic = 'all';
+      this.closeMobileSidebar();
       this.loadChapterQuestions();
     });
     document.getElementById('study-topic-select')?.addEventListener('change', (e) => {
       this.state.study.topic = e.target.value;
+      this.closeMobileSidebar();
       this.loadChapterQuestions();
     });
     document.getElementById('study-diff-select')?.addEventListener('change', (e) => {
       this.state.study.difficulty = e.target.value;
+      this.closeMobileSidebar();
       this.loadChapterQuestions();
     });
     document.getElementById('study-priority-select')?.addEventListener('change', (e) => {
+      this.closeMobileSidebar();
       this.setStudyPriority(e.target.value);
     });
     document.getElementById('study-mode-select')?.addEventListener('change', (e) => {
+      this.closeMobileSidebar();
       this.setStudyMode(e.target.value);
     });
 

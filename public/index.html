@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=9" />
+  <link rel="stylesheet" href="css/style.css?v=10" />
 </head>
 <body>
 
@@ -238,65 +238,78 @@
     <section id="view-study" class="view-panel">
       <div class="study-layout">
         <!-- Sidebar Controls -->
-        <aside class="sidebar-card">
-          <h4>Bộ Lọc Chương Học</h4>
-          
-          <div class="control-field">
-            <label for="study-chapter-select">Chương học:</label>
-            <select id="study-chapter-select" class="select-modern"></select>
-          </div>
-
-          <div class="control-field">
-            <label for="study-topic-select">Chủ đề chi tiết:</label>
-            <select id="study-topic-select" class="select-modern">
-              <option value="all">Tất cả chủ đề</option>
-            </select>
-          </div>
-
-          <div class="control-field">
-            <label for="study-priority-select">Phân loại ưu tiên ôn:</label>
-            <select id="study-priority-select" class="select-modern">
-              <option value="smart_order">⚡ Tất cả (Khó học trước → Dài học sau)</option>
-              <option value="hard">🔥 Học nhanh: Khó phân loại (Học trước)</option>
-              <option value="longest">📏 Học sau: Đáp án dài hơn là đúng</option>
-              <option value="original">🔢 Thứ tự gốc trong đề (Câu 1 → hết)</option>
-            </select>
-          </div>
-
-          <div class="control-field">
-            <label for="study-diff-select">Độ khó:</label>
-            <select id="study-diff-select" class="select-modern">
-              <option value="all">Tất cả</option>
-              <option value="Dễ">Dễ</option>
-              <option value="Trung bình">Trung bình</option>
-              <option value="Khó">Khó</option>
-            </select>
-          </div>
-
-          <div class="control-field">
-            <label for="study-mode-select">Chế độ học:</label>
-            <select id="study-mode-select" class="select-modern">
-              <option value="practice">🎯 Luyện tập + Hiện sẵn Mẹo nhớ</option>
-              <option value="memorize">📖 Học thuộc nhanh (Tô sẵn Đáp án + Mẹo)</option>
-              <option value="list">📋 Xem danh sách cả phần (Đọc lướt)</option>
-              <option value="flashcard">🗂️ Flashcard (Lật thẻ nhớ)</option>
-            </select>
-          </div>
-
-          <div style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border-subtle);">
-            <div style="font-size: 0.75rem; font-weight: 700; margin-bottom: 0.4rem; color: var(--text-muted); display: flex; justify-content: space-between;">
-              <span>Danh sách câu trong phần:</span>
-              <span id="study-palette-summary"></span>
+        <aside class="sidebar-card" id="study-sidebar">
+          <div class="sidebar-header-toggle" onclick="App.toggleMobileSidebar()">
+            <div class="sidebar-header-title">
+              <span style="font-size: 1.1rem; line-height: 1;">⚙️</span>
+              <div>
+                <span class="sidebar-heading">Bộ Lọc & Bảng Câu</span>
+                <span class="sidebar-subheading" id="mobile-sidebar-subtitle">Đang tải...</span>
+              </div>
             </div>
-            <div id="study-sidebar-palette" class="study-mini-palette"></div>
+            <button type="button" class="btn btn-secondary btn-sm sidebar-toggle-btn" id="study-sidebar-toggle-btn">
+              Mở bộ lọc ▼
+            </button>
           </div>
 
-          <div style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid var(--border-subtle); font-size: 0.75rem; color: var(--text-dim); line-height: 1.5;">
-            <strong>Phím tắt:</strong><br>
-            • <code>1-4</code> hoặc <code>A-D</code>: Chọn đáp án<br>
-            • <code>M</code>: Ẩn/Hiện Mẹo & Suy luận<br>
-            • <code>Space</code>: Lật đáp án<br>
-            • <code>← / →</code>: Chuyển câu
+          <div class="sidebar-content" id="study-sidebar-content">
+            <div class="control-field">
+              <label for="study-chapter-select">Chương học:</label>
+              <select id="study-chapter-select" class="select-modern"></select>
+            </div>
+
+            <div class="control-field">
+              <label for="study-topic-select">Chủ đề chi tiết:</label>
+              <select id="study-topic-select" class="select-modern">
+                <option value="all">Tất cả chủ đề</option>
+              </select>
+            </div>
+
+            <div class="control-field">
+              <label for="study-priority-select">Phân loại ưu tiên ôn:</label>
+              <select id="study-priority-select" class="select-modern">
+                <option value="smart_order">⚡ Tất cả (Khó học trước → Dài học sau)</option>
+                <option value="hard">🔥 Học nhanh: Khó phân loại (Học trước)</option>
+                <option value="longest">📏 Học sau: Đáp án dài hơn là đúng</option>
+                <option value="original">🔢 Thứ tự gốc trong đề (Câu 1 → hết)</option>
+              </select>
+            </div>
+
+            <div class="control-field">
+              <label for="study-diff-select">Độ khó:</label>
+              <select id="study-diff-select" class="select-modern">
+                <option value="all">Tất cả</option>
+                <option value="Dễ">Dễ</option>
+                <option value="Trung bình">Trung bình</option>
+                <option value="Khó">Khó</option>
+              </select>
+            </div>
+
+            <div class="control-field">
+              <label for="study-mode-select">Chế độ học:</label>
+              <select id="study-mode-select" class="select-modern">
+                <option value="practice">🎯 Luyện tập + Hiện sẵn Mẹo nhớ</option>
+                <option value="memorize">📖 Học thuộc nhanh (Tô sẵn Đáp án + Mẹo)</option>
+                <option value="list">📋 Xem danh sách cả phần (Đọc lướt)</option>
+                <option value="flashcard">🗂️ Flashcard (Lật thẻ nhớ)</option>
+              </select>
+            </div>
+
+            <div style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border-subtle);">
+              <div style="font-size: 0.75rem; font-weight: 700; margin-bottom: 0.4rem; color: var(--text-muted); display: flex; justify-content: space-between;">
+                <span>Danh sách câu trong phần:</span>
+                <span id="study-palette-summary"></span>
+              </div>
+              <div id="study-sidebar-palette" class="study-mini-palette"></div>
+            </div>
+
+            <div class="sidebar-shortcuts-info" style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid var(--border-subtle); font-size: 0.75rem; color: var(--text-dim); line-height: 1.5;">
+              <strong>Phím tắt:</strong><br>
+              • <code>1-4</code> hoặc <code>A-D</code>: Chọn đáp án<br>
+              • <code>M</code>: Ẩn/Hiện Mẹo & Suy luận<br>
+              • <code>Space</code>: Lật đáp án<br>
+              • <code>← / →</code>: Chuyển câu
+            </div>
           </div>
         </aside>
 
@@ -569,8 +582,8 @@
   <!-- Audio Web API -->
   <script src="js/audio.js?v=9"></script>
   <!-- API Client -->
-  <script src="js/api.js?v=9"></script>
+  <script src="js/api.js?v=10"></script>
   <!-- Main Application Logic -->
-  <script src="js/app.js?v=9"></script>
+  <script src="js/app.js?v=10"></script>
 </body>
 </html>

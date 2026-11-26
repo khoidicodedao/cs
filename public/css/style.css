@@ -579,12 +579,6 @@ body {
   align-items: start;
 }
 
-@media (max-width: 880px) {
-  .study-layout {
-    grid-template-columns: 1fr;
-  }
-}
-
 .sidebar-card {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -593,15 +587,194 @@ body {
   box-shadow: var(--shadow-sm);
   position: sticky;
   top: 4.5rem;
+  transition: all 0.2s ease;
 }
 
-.sidebar-card h4 {
+.sidebar-header-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sidebar-header-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-main);
+}
+
+.sidebar-heading {
   font-size: 0.875rem;
   font-weight: 700;
-  margin-bottom: 0.85rem;
-  color: var(--text-main);
   text-transform: uppercase;
   letter-spacing: 0.03em;
+  display: block;
+}
+
+.sidebar-subheading {
+  display: none;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  margin-top: 0.1rem;
+}
+
+.sidebar-toggle-btn {
+  display: none;
+}
+
+.sidebar-content {
+  display: block;
+  margin-top: 0.85rem;
+}
+
+@media (max-width: 880px) {
+  .study-layout {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  .sidebar-card {
+    position: static !important;
+    top: auto !important;
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--radius-sm);
+    margin-bottom: 0.25rem;
+  }
+
+  .sidebar-header-toggle {
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .sidebar-subheading {
+    display: block;
+  }
+
+  .sidebar-toggle-btn {
+    display: inline-flex;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.72rem;
+  }
+
+  .sidebar-shortcuts-info {
+    display: none !important;
+  }
+
+  .sidebar-content {
+    display: none;
+    margin-top: 0.65rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .sidebar-card.open .sidebar-content {
+    display: block;
+    animation: fadeInDown 0.18s ease-out;
+  }
+
+  .study-mini-palette {
+    grid-template-columns: repeat(8, 1fr) !important;
+    max-height: 180px;
+  }
+
+  /* Quick Bar Mobile Swiper */
+  .study-quick-bar {
+    padding: 0.5rem 0.65rem !important;
+    gap: 0.4rem !important;
+  }
+  .study-bar-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.35rem !important;
+  }
+  .study-pills-group {
+    display: flex !important;
+    align-items: center !important;
+    overflow-x: auto !important;
+    white-space: nowrap !important;
+    flex-wrap: nowrap !important;
+    gap: 0.35rem !important;
+    padding-bottom: 4px !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+  }
+  .study-pills-group::-webkit-scrollbar {
+    display: none !important;
+  }
+  .study-pill {
+    flex-shrink: 0 !important;
+    padding: 0.32rem 0.6rem !important;
+    font-size: 0.73rem !important;
+  }
+  .study-bar-row > .btn {
+    width: 100% !important;
+    text-align: center !important;
+    justify-content: center !important;
+  }
+
+  /* Question Card Mobile Touch Optimization */
+  .card-question {
+    padding: 0.95rem 0.85rem !important;
+    border-radius: var(--radius-md) !important;
+  }
+  .question-body {
+    font-size: 0.925rem !important;
+    line-height: 1.5 !important;
+  }
+  .option-row {
+    padding: 0.65rem 0.75rem !important;
+    min-height: 44px !important;
+  }
+  .opt-badge {
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 0.8rem !important;
+    flex-shrink: 0 !important;
+  }
+  .opt-text {
+    font-size: 0.875rem !important;
+    line-height: 1.45 !important;
+  }
+  .question-toolbar {
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+  }
+  .question-toolbar .btn {
+    flex: 1 !important;
+    min-height: 42px !important;
+    font-size: 0.85rem !important;
+    justify-content: center !important;
+  }
+  .question-toolbar span {
+    width: 100% !important;
+    text-align: center !important;
+    order: -1 !important;
+    font-size: 0.76rem !important;
+  }
+
+  /* Chapter Guide Banner Mobile */
+  .study-guide-banner {
+    padding: 0.6rem 0.75rem !important;
+  }
+  .study-guide-title {
+    font-size: 0.8rem !important;
+  }
+  .study-guide-header .btn {
+    font-size: 0.72rem !important;
+    padding: 0.3rem 0.55rem !important;
+    width: 100% !important;
+    justify-content: center !important;
+  }
+  .golden-signs-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@keyframes fadeInDown {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .control-field {
