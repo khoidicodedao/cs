@@ -1224,7 +1224,14 @@ window.App = {
     container.innerHTML = `
       ${quickBarHtml}
       ${inlineGuideHtml}
-      <div class="card-question">
+      <div class="mobile-question-nav" id="mobile-question-nav">
+        <button type="button" class="mq-nav-btn" onclick="App.prevStudyQuestion()" ${currentIndex === 0 ? 'disabled' : ''} aria-label="Câu trước">←</button>
+        <button type="button" class="mq-nav-center" onclick="App.toggleMobileSidebar()" title="Mở bảng câu hỏi">
+          <strong>Câu ${currentIndex + 1}</strong><span>/ ${total}</span>
+        </button>
+        <button type="button" class="mq-nav-btn mq-nav-next" onclick="App.nextStudyQuestion()" ${currentIndex === total - 1 ? 'disabled' : ''} aria-label="Câu sau">Câu sau →</button>
+      </div>
+      <div class="card-question" id="study-question-card">
         <div class="question-header">
           <div class="header-tags">
             <span class="tag tag-blue">${q.chapter}</span>
@@ -1351,6 +1358,7 @@ window.App = {
       this.state.study.isFlipped = false;
       if (window.AudioManager) window.AudioManager.playClick();
       this.renderStudyQuestion();
+      this.scrollToStudyQuestionTop();
     }
   },
 
@@ -1361,7 +1369,26 @@ window.App = {
       this.state.study.isFlipped = false;
       if (window.AudioManager) window.AudioManager.playClick();
       this.renderStudyQuestion();
+      this.scrollToStudyQuestionTop();
     }
+  },
+
+  // On mobile: after switching question, bring the top nav + question start into view
+  scrollToStudyQuestionTop() {
+    if (window.innerWidth > 880) return;
+    const nav = document.getElementById('mobile-question-nav');
+    if (!nav) return;
+    const header = document.querySelector('.app-header');
+    const headerH = header ? header.offsetHeight : 0;
+    const navTop = nav.getBoundingClientRect().top + window.scrollY - headerH - 6;
+    if (window.scrollY > navTop) {
+      window.scrollTo({ top: Math.max(0, navTop), behavior: 'smooth' });
+    }
+  },
+
+  updateHeaderHeightVar() {
+    const header = document.querySelector('.app-header');
+    if (header) document.documentElement.style.setProperty('--header-h', `${header.offsetHeight}px`);
   },
 
   async toggleBookmarkCurrentQuestion(questionId) {
@@ -2218,6 +2245,10 @@ window.App = {
 
   // Global event bindings
   bindEvents() {
+    // Track sticky header height so the mobile question nav can stick right below it
+    this.updateHeaderHeightVar();
+    window.addEventListener('resize', () => this.updateHeaderHeightVar());
+
     // Nav items
     document.querySelectorAll('[data-nav]').forEach(el => {
       el.addEventListener('click', (e) => {

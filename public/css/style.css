@@ -947,6 +947,76 @@ body {
   }
 }
 
+/* Mobile-only sticky question navigator (hidden on desktop) */
+.mobile-question-nav {
+  display: none;
+}
+
+@media (max-width: 880px) {
+  .mobile-question-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    position: sticky;
+    top: calc(var(--header-h, 84px) + 4px);
+    z-index: 30;
+    padding: 0.4rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+  }
+  .mq-nav-btn {
+    min-width: 48px;
+    height: 42px;
+    padding: 0 0.85rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-subtle);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mq-nav-btn.mq-nav-next {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #ffffff;
+    font-size: 0.85rem;
+  }
+  .mq-nav-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .mq-nav-btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  .mq-nav-center {
+    flex: 1;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    border: none;
+    background: transparent;
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .mq-nav-center span {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+  /* The bottom toolbar is redundant now that navigation sits on top */
+  .question-toolbar {
+    display: none !important;
+  }
+}
+
 @keyframes fadeInDown {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
