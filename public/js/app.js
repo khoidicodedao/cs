@@ -22,7 +22,8 @@ window.App = {
       isFlipped: false,
       showTip: true, // Mặc định hiển thị sẵn Mẹo nhớ nhanh & Suy luận ở lúc học để dễ nhớ
       showChapterGuide: false, // Mặc định thu gọn cẩm nang để ưu tiên hiện câu hỏi ngay lập tức trên điện thoại
-      shuffleOptions: false // Cho phép đảo vị trí A, B, C, D ngay lúc luyện tập
+      shuffleOptions: false, // Cho phép đảo vị trí A, B, C, D ngay lúc luyện tập
+      hideLengthTags: localStorage.getItem('hideLengthTags') === 'true' // Ẩn các tag/gợi ý "đáp án dài là đúng" để tự kiểm tra
     },
 
     // Guide view state
@@ -208,7 +209,8 @@ window.App = {
     });
   },
 
-  renderPriorityTag(q) {
+  renderPriorityTag(q, force = false) {
+    if (this.state.study.hideLengthTags && !force) return '';
     const isLongest = q.isLongestCorrect || q.studyPriority === 'longest';
     if (isLongest) {
       return `<span class="tag tag-purple" title="Câu này đáp án dài nhất là đúng — Để học sau cùng">📏 Đáp án dài là ĐÚNG (Học sau)</span>`;
@@ -992,18 +994,21 @@ window.App = {
 
     paletteEl.innerHTML = questions.map((q, idx) => {
       const isLong = q.isLongestCorrect || q.studyPriority === 'longest';
-      let cls = `mini-pal-btn ${isLong ? 'is-longest' : 'is-hard'}`;
+      const hideLen = this.state.study.hideLengthTags;
+      let cls = `mini-pal-btn ${hideLen ? '' : (isLong ? 'is-longest' : 'is-hard')}`;
       if (idx === currentIndex) cls += ' active';
       else if (q.userHistory) {
         cls += q.userHistory.isCorrect ? ' done-ok' : ' done-err';
       }
-      const labelTitle = `Câu ${idx + 1} (Gốc #${q.originalNum}) — ${isLong ? '📏 Đáp án dài là đúng (Học sau)' : '🔥 Khó phân loại (Học trước)'}`;
+      const labelTitle = hideLen
+        ? `Câu ${idx + 1} (Gốc #${q.originalNum})`
+        : `Câu ${idx + 1} (Gốc #${q.originalNum}) — ${isLong ? '📏 Đáp án dài là đúng (Học sau)' : '🔥 Khó phân loại (Học trước)'}`;
       return `<button type="button" class="${cls}" onclick="App.jumpToStudyQuestion(${idx})" title="${labelTitle}">${idx + 1}</button>`;
     }).join('');
   },
 
   renderStudyQuestion() {
-    const { allChapterQuestions = [], questions, currentIndex, currentResult, mode, isFlipped, showTip, priority, docFilter = 'all', chapter, shuffleOptions } = this.state.study;
+    const { allChapterQuestions = [], questions, currentIndex, currentResult, mode, isFlipped, showTip, priority, docFilter = 'all', chapter, shuffleOptions, hideLengthTags } = this.state.study;
     const container = document.getElementById('study-question-container');
     if (!container) return;
 
@@ -1082,6 +1087,9 @@ window.App = {
             <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
               <button type="button" class="study-pill ${shuffleOptions ? 'active' : ''}" onclick="App.toggleShuffleStudyOptions()" title="Đảo vị trí đáp án A, B, C, D để không học vẹt vị trí">
                 🔀 ${shuffleOptions ? 'Đang đảo A-B-C-D' : 'Đảo vị trí A-B-C-D'}
+              </button>
+              <button type="button" class="study-pill ${hideLengthTags ? 'active' : ''}" onclick="App.toggleHideLengthTags()" title="Ẩn các tag/gợi ý 'Đáp án dài là đúng — chọn luôn' để tự kiểm tra (Phím H). Sau khi trả lời sẽ hiện lại.">
+                🙈 ${hideLengthTags ? 'Đang ẩn tag câu dài' : 'Ẩn tag câu dài'}
               </button>
               ${mode === 'practice' ? `
                 <button type="button" class="btn btn-sm btn-tip" onclick="App.toggleStudyTip()">
@@ -1192,7 +1200,8 @@ window.App = {
       }
 
       const disabled = currentResult ? 'disabled' : '';
-      const isLongestBadge = (q.isLongestCorrect && optKey === q.answer && (currentResult || showTip || mode === 'memorize'))
+      const lenRevealed = !hideLengthTags || currentResult || (mode === 'flashcard' && isFlipped);
+      const isLongestBadge = (lenRevealed && q.isLongestCorrect && optKey === q.answer && (currentResult || showTip || mode === 'memorize'))
         ? ` <span class="tag tag-purple" style="margin-left: 0.35rem; font-size: 0.7rem;">📏 Dài nhất (${String(optVal).trim().length} ký tự)</span>`
         : '';
 
@@ -1215,7 +1224,7 @@ window.App = {
         answer: ansLetter,
         explanation: expText,
         tip: tipText,
-        lengthNote: q.lengthNote,
+        lengthNote: (!hideLengthTags || currentResult || (mode === 'flashcard' && isFlipped)) ? q.lengthNote : '',
         isLongestCorrect: q.isLongestCorrect,
         onlyTip: false
       });
@@ -1239,7 +1248,7 @@ window.App = {
             <span class="tag tag-blue">Gốc #${q.originalNum}${q.qaDocNum ? ` • Đề 1109 #${q.qaDocNum}` : ''}</span>
             ${q.altDocDiff ? `<span class="tag tag-red" title="Câu này có đáp án khác nhau giữa bộ đề cũ và questions_answers.docx">⚠️ Khác đáp án ở Đề 1109</span>` : ''}
             ${!q.inQaDoc ? `<span class="tag tag-amber" title="Câu này có trong bộ đề cũ nhưng không có trong questions_answers.docx">📌 Chỉ có ở bộ đề cũ</span>` : ''}
-            ${this.renderPriorityTag(q)}
+            ${(!hideLengthTags || currentResult) ? this.renderPriorityTag(q, true) : ''}
             ${diffTag}
             ${q.wrongCount > 0 ? `<span class="tag tag-red">Sai ${q.wrongCount} lần</span>` : ''}
           </div>
@@ -1275,7 +1284,7 @@ window.App = {
             ← Câu trước
           </button>
           <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">
-            Câu ${currentIndex + 1} / ${total} (${q.isLongestCorrect ? '📏 Nhóm Đáp án dài là đúng — Học sau' : '🔥 Nhóm Khó phân loại — Học trước'})
+            Câu ${currentIndex + 1} / ${total}${hideLengthTags ? '' : ` (${q.isLongestCorrect ? '📏 Nhóm Đáp án dài là đúng — Học sau' : '🔥 Nhóm Khó phân loại — Học trước'})`}
           </span>
           <button type="button" class="btn btn-primary btn-sm" onclick="App.nextStudyQuestion()" ${currentIndex === total - 1 ? 'disabled' : ''}>
             Câu sau →
@@ -1283,6 +1292,16 @@ window.App = {
         </div>
       </div>
     `;
+  },
+
+  toggleHideLengthTags() {
+    this.state.study.hideLengthTags = !this.state.study.hideLengthTags;
+    try { localStorage.setItem('hideLengthTags', String(this.state.study.hideLengthTags)); } catch (e) {}
+    this.showToast(this.state.study.hideLengthTags
+      ? 'Đã ẨN tag "Đáp án dài là đúng" — tự suy luận rồi chọn!'
+      : 'Đã hiện lại tag câu dài');
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderStudyQuestion();
   },
 
   toggleStudyTip() {
@@ -2281,6 +2300,7 @@ window.App = {
         if (['3', 'c', 'C'].includes(e.key)) this.handleStudyAnswer('C');
         if (['4', 'd', 'D'].includes(e.key)) this.handleStudyAnswer('D');
         if (['m', 'M'].includes(e.key)) this.toggleStudyTip();
+        if (['h', 'H'].includes(e.key)) this.toggleHideLengthTags();
       } else if (this.state.currentView === 'exam' && this.state.exam.active) {
         if (e.key === 'ArrowLeft') this.prevExamQuestion();
         if (e.key === 'ArrowRight') this.nextExamQuestion();
