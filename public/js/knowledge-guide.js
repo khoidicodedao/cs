@@ -695,8 +695,8 @@ window.CHAPTER_GUIDES = {
   },
 
   "Phần bổ sung": {
-    title: "Phần bổ sung — 750 Câu Mới Từ Bộ Đề questions_answers.docx (1.109 câu)",
-    overview: "Chương này tổng hợp toàn bộ 750 câu hỏi mới xuất hiện trong tệp <code>questions_answers.docx</code> mà bộ đề chuẩn 701 câu chưa có (đã được tự động phân loại thành 9 nhóm chủ đề con từ CCNA, CEH, Cloud+, CSA, CTIA, CHFI, ECIH, GCFE đến GCIA và tách rõ 606 câu Khó phân loại + 114 câu Đáp án dài là đúng).",
+    title: "Phần bổ sung — 574 Câu Mới Còn Lại Từ Bộ Đề questions_answers.docx (1.109 câu)",
+    overview: "Chương này gồm 574 câu hỏi mới trong tệp <code>questions_answers.docx</code> mà bộ đề chuẩn 701 câu chưa có và ít liên quan tới chủ đề bộ gốc (176 câu gần chủ đề gốc nhất đã được tách sang khóa <strong>🎯 Bổ sung sát đề gốc</strong>). Gồm 499 câu Khó phân loại + 75 câu Đáp án dài là đúng.",
     goldenSigns: [
       {
         sign: "3 Câu Trùng Nhưng Khác Đáp Án Giữa 2 Bộ Đề",
@@ -704,13 +704,13 @@ window.CHAPTER_GUIDES = {
         accuracy: "Lấy bộ cũ làm chuẩn + Hiện chú ý"
       },
       {
-        sign: "114 Câu Đáp Án Dài Nhất Là Đúng",
-        meaning: "Trong 750 câu bổ sung, có 114 câu có đáp án đúng dài vượt trội (chứa giải thích đầy đủ nguyên nhân). Hệ thống đã tự động xếp 114 câu này vào nhóm <strong>📏 Học sau: Đáp án dài là đúng</strong>.",
-        accuracy: "114 câu trong Phần bổ sung"
+        sign: "75 Câu Đáp Án Dài Nhất Là Đúng",
+        meaning: "Trong 574 câu bổ sung, có 75 câu có đáp án đúng dài vượt trội (chứa giải thích đầy đủ nguyên nhân). Hệ thống đã tự động xếp 75 câu này vào nhóm <strong>📏 Học sau: Đáp án dài là đúng</strong>.",
+        accuracy: "75 câu trong Phần bổ sung"
       },
       {
         sign: "Lọc Theo Từng Chuyên Đề Trong Phần Bổ Sung",
-        meaning: "Bạn có thể dùng ô <strong>Chủ đề</strong> ở thanh lọc phía trên để học riêng từng mảng trong 750 câu bổ sung: CEH (379 câu), Cloud+ (80 câu), CHFI (58 câu), CCNA (53 câu), GCIA (51 câu), CTIA (31 câu), ECIH (25 câu), GCFE (25 câu), CSA (18 câu).",
+        meaning: "Bạn có thể dùng ô <strong>Chủ đề</strong> ở thanh lọc phía trên để học riêng từng mảng trong 574 câu bổ sung: CEH (Kiểm thử & Bảo mật) (337 câu), Cloud+ (Đám mây) (70 câu), CHFI (Điều tra Số) (44 câu), GCIA (Phân tích Gói tin) (33 câu), CCNA (Hạ tầng mạng) (29 câu), CTIA (Tình báo Mối đe dọa) (22 câu), ECIH (Xử lý Sự cố) (16 câu), CSA (Phân tích SOC) (15 câu), GCFE (Windows Forensics) (8 câu).",
         accuracy: "Đủ 9 mảng chuyên đề"
       }
     ],
@@ -721,6 +721,112 @@ window.CHAPTER_GUIDES = {
           "<strong>1. CCNA Câu #7 (Tắt CDP trên cổng 10.0.0.2/30):</strong> Bộ đề cũ chọn <strong>B (<code>interface gi0/0</code> + <code>no cdp run</code>)</strong> vì IP cuối của dải <code>10.0.0.0/30</code> là <code>.2</code> nằm trên cổng <code>gi0/0</code>; trong khi file <code>questions_answers.docx</code> (Câu #680) chọn <strong>A (<code>interface gi0/1</code> + <code>no cdp enable</code>)</strong>.",
           "<strong>2. CEH Câu #41 (Bảo vệ dịch vụ LDAP chống truy vấn nặc danh):</strong> Bộ đề cũ chọn <strong>B (<code>RADIUS</code>)</strong>; trong khi file <code>questions_answers.docx</code> (Câu #873) chọn <strong>D (<code>NTLM</code>)</strong>.",
           "<strong>3. CTIA Câu #2 (Alice chia sẻ thông tin cho SOC/NOC managers):</strong> Bộ đề cũ chọn <strong>C (<code>Technical threat intelligence</code>)</strong>; trong khi file <code>questions_answers.docx</code> (Câu #836) chọn <strong>B (<code>Tactical threat intelligence</code>)</strong>."
+        ]
+      }
+    ]
+  },
+
+  "Bổ sung sát đề gốc": {
+    title: "🎯 Bổ sung sát đề gốc — 176 Câu Mới Gần Nhất Với Chủ Đề 701 Câu Gốc",
+    overview: "Khóa này lọc ra 176/750 câu trong <code>questions_answers.docx</code> có nội dung gần nhất với các chủ đề của bộ 701 câu gốc (so khớp từ khóa giữa câu hỏi + đáp án với từng chủ đề và từng câu gốc). Mỗi câu được gắn lại chủ đề gốc gần nhất (<code>[Sát CCNA] ...</code>) và ghi rõ câu gốc giống nhất để học đối chiếu. Gồm 137 câu Khó phân loại + 39 câu Đáp án dài là đúng.",
+    goldenSigns: [
+      {
+        sign: "Học Đối Chiếu Với Câu Gốc",
+        meaning: "Tag xanh <strong>🎯 Sát CCNA • giống câu gốc CCNA #12</strong> trên mỗi câu cho biết câu gốc gần nhất. Học xong câu gốc thì làm ngay câu bổ sung cùng chủ đề để nhớ theo cụm.",
+        accuracy: "176 câu có câu gốc đối chiếu"
+      },
+      {
+        sign: "10 Câu Gần Như Trùng Câu Gốc",
+        meaning: "Các câu có độ giống rất cao với câu gốc (thường cùng tình huống, đổi cách hỏi): Bổ sung #242 ≈ CCNA #36; Bổ sung #491 ≈ CEH #77; Bổ sung #620 ≈ GCIA #31; Bổ sung #607 ≈ CCNA #16; Bổ sung #658 ≈ CCNA #46; Bổ sung #161 ≈ ECIH #103; Bổ sung #595 ≈ CHFI #35; Bổ sung #4 ≈ CCNA #1; Bổ sung #327 ≈ CCNA #23; Bổ sung #418 ≈ CCNA #33.",
+        accuracy: "Ưu tiên học trước"
+      },
+      {
+        sign: "Lọc Theo Chủ Đề Gốc",
+        meaning: "Dùng ô <strong>Chủ đề chi tiết</strong> để học theo chủ đề gốc: "+"CCNA (32 câu), GCIA (29 câu), ECIH (25 câu), CTIA (23 câu), GCFE (21 câu), Cloud+ (15 câu), CEH (12 câu), CSA (10 câu), CHFI (9 câu)"+".",
+        accuracy: "Đủ 9 chương gốc"
+      }
+    ],
+    coreTopics: [
+      {
+        topic: "CCNA — 32 câu",
+        points: [
+          "<strong>Network Access, VLAN &amp; Switching</strong>: 14 câu",
+          "<strong>Routing Concepts &amp; OSPF</strong>: 13 câu",
+          "<strong>Network Fundamentals &amp; Topology</strong>: 5 câu"
+        ]
+      },
+      {
+        topic: "CEH — 12 câu",
+        points: [
+          "<strong>Web Server, Web App &amp; SQL Injection</strong>: 4 câu",
+          "<strong>Wireless, Cloud, IoT &amp; Cryptography</strong>: 3 câu",
+          "<strong>Reconnaissance, Footprinting &amp; Scanning</strong>: 3 câu",
+          "<strong>Malware, Sniffing &amp; Network Attacks</strong>: 2 câu"
+        ]
+      },
+      {
+        topic: "Cloud+ — 15 câu",
+        points: [
+          "<strong>Cloud Architecture &amp; Deployment Models</strong>: 10 câu",
+          "<strong>Performance, Monitoring, Backup &amp; DR</strong>: 3 câu",
+          "<strong>Cloud Security &amp; Identity Management</strong>: 1 câu",
+          "<strong>Cloud Operations, Automation &amp; IaC</strong>: 1 câu"
+        ]
+      },
+      {
+        topic: "CSA — 10 câu",
+        points: [
+          "<strong>Windows, Linux &amp; Network Log Analysis</strong>: 5 câu",
+          "<strong>SOC Operations, Workflow &amp; Architecture</strong>: 2 câu",
+          "<strong>Threat Intelligence, Kill Chain &amp; Incident Response</strong>: 2 câu",
+          "<strong>Use Cases, Correlation Rules &amp; Alert Triage</strong>: 1 câu"
+        ]
+      },
+      {
+        topic: "CTIA — 23 câu",
+        points: [
+          "<strong>Threat Intelligence Concepts, Lifecycle &amp; Types</strong>: 10 câu",
+          "<strong>Cyber Threats, APT, Kill Chain &amp; Frameworks</strong>: 4 câu",
+          "<strong>Data Analysis, Threat Modeling &amp; Evaluation</strong>: 4 câu",
+          "<strong>Data Collection, OSINT, Feeds &amp; Enrichment</strong>: 3 câu",
+          "<strong>Dissemination, STIX/TAXII, TIP &amp; Sharing</strong>: 2 câu"
+        ]
+      },
+      {
+        topic: "CHFI — 9 câu",
+        points: [
+          "<strong>Disk Acquisition, File Systems &amp; Data Recovery</strong>: 4 câu",
+          "<strong>Windows, Linux &amp; macOS System Forensics</strong>: 3 câu",
+          "<strong>Digital Forensics Process, Legal &amp; Evidence</strong>: 2 câu"
+        ]
+      },
+      {
+        topic: "ECIH — 25 câu",
+        points: [
+          "<strong>Web Application &amp; Email Security Incidents</strong>: 7 câu",
+          "<strong>IH&amp;R Process, Preparation &amp; Risk Assessment</strong>: 6 câu",
+          "<strong>Cloud, Endpoint &amp; Insider Threat Incidents</strong>: 5 câu",
+          "<strong>Malware &amp; Ransomware Incident Handling</strong>: 3 câu",
+          "<strong>Network &amp; DDoS Security Incidents</strong>: 2 câu",
+          "<strong>First Response, Evidence Collection &amp; Forensics</strong>: 2 câu"
+        ]
+      },
+      {
+        topic: "GCFE — 21 câu",
+        points: [
+          "<strong>Windows File System, NTFS, $MFT &amp; USN Journal</strong>: 12 câu",
+          "<strong>Registry Hives, USB &amp; Device Profiling</strong>: 8 câu",
+          "<strong>Browser Forensics, Email, Search &amp; Event Logs</strong>: 1 câu"
+        ]
+      },
+      {
+        topic: "GCIA — 29 câu",
+        points: [
+          "<strong>TCP, UDP, DNS, HTTP &amp; Application Protocols</strong>: 17 câu",
+          "<strong>TCP/IP Headers, IPv4/IPv6 &amp; Layer 2/3 Analysis</strong>: 5 câu",
+          "<strong>tcpdump, Wireshark &amp; Packet/Traffic Investigation</strong>: 3 câu",
+          "<strong>Network Architecture, TAP/SPAN &amp; Traffic Monitoring</strong>: 3 câu",
+          "<strong>Snort, Suricata Rules &amp; IDS/IPS Evasion</strong>: 1 câu"
         ]
       }
     ]

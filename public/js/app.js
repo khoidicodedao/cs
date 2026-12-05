@@ -118,7 +118,9 @@ window.App = {
         qaDocNum: staticQ.qaDocNum || q.qaDocNum || null,
         altDocDiff: staticQ.altDocDiff || q.altDocDiff || null,
         optionNotes: q.optionNotes || staticQ.optionNotes || null,
-        multiAnswers: q.multiAnswers || staticQ.multiAnswers || null
+        multiAnswers: q.multiAnswers || staticQ.multiAnswers || null,
+        nearOriginal: q.nearOriginal || staticQ.nearOriginal || null,
+        supTopic: q.supTopic || staticQ.supTopic || null
       };
       return merged;
     });
@@ -1022,6 +1024,10 @@ window.App = {
     const diffAnsCount = allChapterQuestions.filter(q => Boolean(q.altDocDiff)).length;
 
     const chapterGuideHtml = this.renderChapterGuideCard(chapter, true);
+    const countChapter = (name) => {
+      const c = (this.state.chapters || []).find(ch => ch.name === name);
+      return c ? c.totalQuestions : this.getStaticQuestions().filter(x => x.chapter === name).length;
+    };
 
     const quickBarHtml = `
       <div class="desktop-quick-bar-wrapper">
@@ -1044,7 +1050,7 @@ window.App = {
               📝 Thi thử phần đang ôn (${questions.length} câu • Đảo A-B-C-D)
             </button>
           </div>
-          ${chapter !== 'Phần bổ sung' ? `
+          ${!['Phần bổ sung', 'Bổ sung sát đề gốc'].includes(chapter) ? `
             <div class="study-bar-row" style="padding-top: 0.4rem; border-top: 1px dashed var(--border-subtle);">
               <div class="study-pills-group">
                 <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Đối chiếu đề 1109:</span>
@@ -1063,11 +1069,27 @@ window.App = {
                   </button>
                 ` : ''}
               </div>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="App.startStudyChapter('Phần bổ sung', 'smart_order')" title="Chuyển sang học 750 câu mới trong questions_answers.docx chưa có ở bộ đề cũ">
-                ➕ Sang Phần bổ sung (750 câu mới)
-              </button>
+              <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="App.startStudyChapter('Bổ sung sát đề gốc', 'smart_order')" title="Các câu mới trong questions_answers.docx có nội dung gần nhất với chủ đề của bộ 701 câu gốc">
+                  🎯 Sang Bổ sung sát đề gốc (${countChapter('Bổ sung sát đề gốc')} câu)
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="App.startStudyChapter('Phần bổ sung', 'smart_order')" title="Các câu mới còn lại trong questions_answers.docx chưa có ở bộ đề cũ">
+                  ➕ Sang Phần bổ sung (${countChapter('Phần bổ sung')} câu)
+                </button>
+              </div>
             </div>
-          ` : ''}
+          ` : `
+            <div class="study-bar-row" style="padding-top: 0.4rem; border-top: 1px dashed var(--border-subtle);">
+              <span style="font-size: 0.76rem; color: var(--text-muted);">${chapter === 'Bổ sung sát đề gốc'
+                ? '🎯 Câu mới (questions_answers.docx) có nội dung gần nhất với chủ đề của bộ 701 câu gốc — mỗi câu ghi rõ câu gốc giống nhất.'
+                : '➕ Các câu mới còn lại trong questions_answers.docx, ít liên quan tới chủ đề bộ 701 câu gốc.'}</span>
+              ${chapter === 'Bổ sung sát đề gốc' ? `
+                <button type="button" class="btn btn-secondary btn-sm" onclick="App.startStudyChapter('Phần bổ sung', 'smart_order')">➕ Sang Phần bổ sung (${countChapter('Phần bổ sung')} câu)</button>
+              ` : `
+                <button type="button" class="btn btn-secondary btn-sm" onclick="App.startStudyChapter('Bổ sung sát đề gốc', 'smart_order')">🎯 Sang Bổ sung sát đề gốc (${countChapter('Bổ sung sát đề gốc')} câu)</button>
+              `}
+            </div>
+          `}
           <div class="study-bar-row" style="padding-top: 0.4rem; border-top: 1px dashed var(--border-subtle);">
             <div class="study-pills-group">
               <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Cách học:</span>
@@ -1247,6 +1269,7 @@ window.App = {
             <span class="tag tag-blue">Câu ${currentIndex + 1} / ${total}</span>
             <span class="tag tag-blue">Gốc #${q.originalNum}${q.qaDocNum ? ` • Đề 1109 #${q.qaDocNum}` : ''}</span>
             ${q.altDocDiff ? `<span class="tag tag-red" title="Câu này có đáp án khác nhau giữa bộ đề cũ và questions_answers.docx">⚠️ Khác đáp án ở Đề 1109</span>` : ''}
+            ${q.nearOriginal ? `<span class="tag tag-green" title="Gần nhất với chủ đề gốc: ${q.nearOriginal.chapter} — ${q.nearOriginal.topic}. Câu gốc giống nhất: ${q.nearOriginal.nearestChapter} #${q.nearOriginal.nearestNum}">🎯 Sát ${q.nearOriginal.chapter} • giống câu gốc ${q.nearOriginal.nearestChapter} #${q.nearOriginal.nearestNum}</span>` : ''}
             ${!q.inQaDoc ? `<span class="tag tag-amber" title="Câu này có trong bộ đề cũ nhưng không có trong questions_answers.docx">📌 Chỉ có ở bộ đề cũ</span>` : ''}
             ${(!hideLengthTags || currentResult) ? this.renderPriorityTag(q, true) : ''}
             ${diffTag}
