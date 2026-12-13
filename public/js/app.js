@@ -31,6 +31,17 @@ window.App = {
       chapter: 'CCNA'
     },
 
+    // Confused / similar questions state
+    confused: {
+      clusterId: 'siem_deploy',
+      sourceFilter: 'all', // 'all' | 'orig' | 'related'
+      mode: 'list', // 'list' | 'practice'
+      shuffleOptions: false,
+      currentIndex: 0,
+      currentResult: null,
+      questions: []
+    },
+
     // Exam state
     exam: {
       active: false,
@@ -412,6 +423,10 @@ window.App = {
         if (params.chapter) this.state.guide.chapter = params.chapter;
         this.renderGuideView();
         break;
+      case 'confused':
+        if (params.clusterId) this.state.confused.clusterId = params.clusterId;
+        this.renderConfusedView();
+        break;
     }
   },
 
@@ -559,6 +574,303 @@ window.App = {
     this.state.study.showChapterGuide = !this.state.study.showChapterGuide;
     if (window.AudioManager) window.AudioManager.playClick();
     this.renderStudyQuestion();
+  },
+
+  // ==========================================
+  // CONFUSED / SIMILAR QUESTIONS SECTION
+  // ==========================================
+  getConfusedClusterQuestions(clusterId, sourceFilter = 'all') {
+    const clusters = window.CONFUSED_CLUSTERS || [];
+    const bank = this.getStaticQuestions();
+    const byId = new Map(bank.map(q => [q.id, q]));
+
+    let ids = [];
+    if (clusterId === 'all') {
+      const seen = new Set();
+      clusters.forEach(c => {
+        const list = sourceFilter === 'orig' ? c.origIds : (sourceFilter === 'related' ? c.relatedIds : [...c.origIds, ...c.relatedIds]);
+        list.forEach(id => {
+          if (!seen.has(id)) {
+            seen.add(id);
+            ids.push(id);
+          }
+        });
+      });
+    } else {
+      const c = clusters.find(item => item.id === clusterId) || clusters[0];
+      if (c) {
+        ids = sourceFilter === 'orig' ? [...c.origIds] : (sourceFilter === 'related' ? [...c.relatedIds] : [...c.origIds, ...c.relatedIds]);
+      }
+    }
+
+    let list = ids.map(id => byId.get(id)).filter(Boolean);
+    list = this.enrichQuestionsWithTips(list);
+    if (this.state.confused.shuffleOptions) {
+      list = list.map(q => this.shuffleQuestionOptions(q));
+    }
+    return list;
+  },
+
+  selectConfusedCluster(clusterId) {
+    this.state.confused.clusterId = clusterId;
+    this.state.confused.currentIndex = 0;
+    this.state.confused.currentResult = null;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderConfusedView();
+  },
+
+  setConfusedSourceFilter(sourceFilter) {
+    this.state.confused.sourceFilter = sourceFilter;
+    this.state.confused.currentIndex = 0;
+    this.state.confused.currentResult = null;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderConfusedView();
+  },
+
+  setConfusedMode(mode) {
+    this.state.confused.mode = mode;
+    this.state.confused.currentIndex = 0;
+    this.state.confused.currentResult = null;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.renderConfusedView();
+  },
+
+  toggleConfusedShuffle() {
+    this.state.confused.shuffleOptions = !this.state.confused.shuffleOptions;
+    this.state.confused.currentResult = null;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.showToast(this.state.confused.shuffleOptions ? 'Đã đảo vị trí A-B-C-D!' : 'Đã khôi phục vị trí gốc');
+    this.renderConfusedView();
+  },
+
+  startExamFromConfused(onlyCurrentCluster = true) {
+    const { clusterId, sourceFilter } = this.state.confused;
+    const targetCluster = onlyCurrentCluster ? clusterId : 'all';
+    const pool = this.getConfusedClusterQuestions(targetCluster, sourceFilter);
+    if (!pool.length) {
+      this.showToast('Không có câu hỏi nào trong cụm này');
+      return;
+    }
+    const clusters = window.CONFUSED_CLUSTERS || [];
+    const cObj = clusters.find(c => c.id === targetCluster);
+    const title = targetCluster === 'all'
+      ? `Thi cụm Câu dễ nhầm (Toàn bộ ${pool.length} câu • Đảo A-B-C-D)`
+      : `Thi cụm: ${cObj ? cObj.title : targetCluster} (${pool.length} câu • Đảo A-B-C-D)`;
+    this.generateAndStartExam({
+      count: pool.length,
+      mode: 'custom_pool',
+      customPool: pool,
+      timerMinutes: Math.max(15, Math.round(pool.length * 0.9)),
+      title
+    });
+  },
+
+  handleConfusedAnswer(selectedKey) {
+    if (this.state.confused.currentResult) return;
+    const q = this.state.confused.questions[this.state.confused.currentIndex];
+    if (!q) return;
+    if (window.AudioManager) window.AudioManager.playClick();
+    const isCorrect = selectedKey === q.answer;
+    this.state.confused.currentResult = {
+      selectedAnswer: selectedKey,
+      correctAnswer: q.answer,
+      isCorrect
+    };
+    if (isCorrect && window.AudioManager) window.AudioManager.playCorrect();
+    else if (!isCorrect && window.AudioManager) window.AudioManager.playIncorrect();
+    this.renderConfusedView();
+  },
+
+  prevConfusedQuestion() {
+    if (this.state.confused.currentIndex > 0) {
+      this.state.confused.currentIndex--;
+      this.state.confused.currentResult = null;
+      if (window.AudioManager) window.AudioManager.playClick();
+      this.renderConfusedView();
+    }
+  },
+
+  nextConfusedQuestion() {
+    if (this.state.confused.currentIndex < this.state.confused.questions.length - 1) {
+      this.state.confused.currentIndex++;
+      this.state.confused.currentResult = null;
+      if (window.AudioManager) window.AudioManager.playClick();
+      this.renderConfusedView();
+    }
+  },
+
+  renderConfusedView() {
+    const controlsEl = document.getElementById('confused-controls-bar');
+    const tabsEl = document.getElementById('confused-cluster-tabs');
+    const contentEl = document.getElementById('confused-content-container');
+    if (!controlsEl || !tabsEl || !contentEl) return;
+
+    const clusters = window.CONFUSED_CLUSTERS || [];
+    const { clusterId, sourceFilter, mode, shuffleOptions, currentIndex, currentResult } = this.state.confused;
+    const questions = this.getConfusedClusterQuestions(clusterId, sourceFilter);
+    this.state.confused.questions = questions;
+
+    const totalOrigAll = clusters.reduce((s, c) => s + c.origIds.length, 0);
+    const totalRelAll = clusters.reduce((s, c) => s + c.relatedIds.length, 0);
+
+    controlsEl.innerHTML = `
+      <div class="study-quick-bar" style="margin-bottom: 0.75rem;">
+        <div class="study-bar-row">
+          <div class="study-pills-group">
+            <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Nguồn câu:</span>
+            <button type="button" class="study-pill ${sourceFilter === 'all' ? 'active' : ''}" onclick="App.setConfusedSourceFilter('all')">
+              Tất cả (${totalOrigAll + totalRelAll} câu)
+            </button>
+            <button type="button" class="study-pill ${sourceFilter === 'orig' ? 'active' : ''}" onclick="App.setConfusedSourceFilter('orig')">
+              📌 Chỉ 700 câu gốc (${totalOrigAll})
+            </button>
+            <button type="button" class="study-pill ${sourceFilter === 'related' ? 'active' : ''}" onclick="App.setConfusedSourceFilter('related')">
+              🔗 Chỉ câu liên quan phần sau (${totalRelAll})
+            </button>
+          </div>
+          <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="App.startExamFromConfused(true)">
+              📝 Thi cụm đang chọn (${questions.length} câu • Đảo A-B-C-D)
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.startExamFromConfused(false)">
+              🎯 Thi toàn bộ 14 cụm (${totalOrigAll + totalRelAll} câu)
+            </button>
+          </div>
+        </div>
+        <div class="study-bar-row" style="padding-top: 0.4rem; border-top: 1px dashed var(--border-subtle);">
+          <div class="study-pills-group">
+            <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Chế độ:</span>
+            <button type="button" class="study-pill ${mode === 'list' ? 'active' : ''}" onclick="App.setConfusedMode('list')">
+              📋 Xem đối chiếu cả cụm (${questions.length} câu)
+            </button>
+            <button type="button" class="study-pill ${mode === 'practice' ? 'active' : ''}" onclick="App.setConfusedMode('practice')">
+              🎯 Luyện tập từng câu
+            </button>
+          </div>
+          <button type="button" class="study-pill ${shuffleOptions ? 'active' : ''}" onclick="App.toggleConfusedShuffle()">
+            🔀 ${shuffleOptions ? 'Đang đảo A-B-C-D' : 'Đảo vị trí A-B-C-D'}
+          </button>
+        </div>
+      </div>
+    `;
+
+    tabsEl.innerHTML = `
+      <button type="button" class="study-pill ${clusterId === 'all' ? 'active' : ''}" onclick="App.selectConfusedCluster('all')">
+        📚 Tất cả 14 cụm (${totalOrigAll + totalRelAll})
+      </button>
+      ${clusters.map(c => `
+        <button type="button" class="study-pill ${clusterId === c.id ? 'active' : ''}" onclick="App.selectConfusedCluster('${c.id}')">
+          ${c.title.split('(')[0].trim()} (${c.origIds.length}${c.relatedIds.length ? `+${c.relatedIds.length}` : ''})
+        </button>
+      `).join('')}
+    `;
+
+    const activeCluster = clusters.find(c => c.id === clusterId);
+    const tipBanner = activeCluster ? `
+      <div class="box-mnemonic" style="margin-bottom: 0.9rem;">
+        <div class="box-mnemonic-title">
+          <span>🔀</span> ${activeCluster.title} — Quy tắc phân biệt để KHÔNG NHẦM
+        </div>
+        <div class="box-mnemonic-content">${this.formatRichText(activeCluster.compareTip)}</div>
+      </div>
+    ` : '';
+
+    if (questions.length === 0) {
+      contentEl.innerHTML = `${tipBanner}<div class="card-question"><div class="empty-box"><h4>Không có câu hỏi nào ở bộ lọc này</h4></div></div>`;
+      return;
+    }
+
+    if (mode === 'practice') {
+      const q = questions[currentIndex] || questions[0];
+      const total = questions.length;
+      const imagesHtml = (q.images && q.images.length > 0)
+        ? `<div class="exhibit-wrap">${q.images.map(img => `<img src="${img}" alt="Exhibit" class="exhibit-img" onclick="App.openLightbox('${img}')"/>`).join('')}</div>`
+        : '';
+      const optionsHtml = Object.keys(q.options).map(optKey => {
+        let rowClass = 'option-row';
+        if (currentResult) {
+          if (optKey === currentResult.correctAnswer) rowClass += ' active-correct';
+          else if (optKey === currentResult.selectedAnswer && !currentResult.isCorrect) rowClass += ' active-incorrect';
+        }
+        return `
+          <button type="button" class="${rowClass}" ${currentResult ? 'disabled' : ''} onclick="App.handleConfusedAnswer('${optKey}')">
+            <div class="opt-badge">${optKey}</div>
+            <div class="opt-text">${this.formatOptionText(q.options[optKey])}${this.renderOptionNoteBadge(q, optKey)}</div>
+          </button>
+        `;
+      }).join('');
+
+      contentEl.innerHTML = `
+        ${tipBanner}
+        <div class="card-question">
+          <div class="question-header">
+            <div class="header-tags">
+              <span class="tag ${q.id <= 701 ? 'tag-blue' : 'tag-purple'}">${q.id <= 701 ? '📌 700 gốc' : '🔗 Câu liên quan'} • ${q.chapter} #${q.originalNum}</span>
+              <span class="tag tag-blue">Câu ${currentIndex + 1} / ${total}</span>
+            </div>
+          </div>
+          ${q.topic ? `<div class="question-topic">${q.topic}</div>` : ''}
+          <div class="question-body">${q.question}</div>
+          ${imagesHtml}
+          <div class="options-stack">${optionsHtml}</div>
+          ${currentResult ? this.renderKnowledgeBoxes({
+            answer: currentResult.correctAnswer,
+            explanation: q.explanation,
+            tip: q.tip,
+            lengthNote: q.lengthNote,
+            isLongestCorrect: q.isLongestCorrect
+          }) : ''}
+          <div class="question-toolbar">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="App.prevConfusedQuestion()" ${currentIndex === 0 ? 'disabled' : ''}>← Câu trước</button>
+            <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">${currentIndex + 1} / ${total}</span>
+            <button type="button" class="btn btn-primary btn-sm" onclick="App.nextConfusedQuestion()" ${currentIndex === total - 1 ? 'disabled' : ''}>Câu sau →</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // List comparison mode
+    contentEl.innerHTML = `
+      ${tipBanner}
+      ${questions.map((q, idx) => {
+        const itemImages = (q.images && q.images.length > 0)
+          ? `<div class="exhibit-wrap">${q.images.map(img => `<img src="${img}" alt="Exhibit" class="exhibit-img" onclick="App.openLightbox('${img}')"/>`).join('')}</div>`
+          : '';
+        return `
+          <div class="card-question" style="margin-bottom: 0.85rem;">
+            <div class="question-header">
+              <div class="header-tags">
+                <span class="tag ${q.id <= 701 ? 'tag-blue' : 'tag-purple'}">${q.id <= 701 ? '📌 700 gốc' : '🔗 Liên quan'} • ${q.chapter} #${q.originalNum}</span>
+                <span class="tag tag-blue">Câu ${idx + 1}/${questions.length}</span>
+                ${this.renderPriorityTag(q)}
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.toggleBookmarkCurrentQuestion(${q.id})">
+                ${q.isBookmarked ? 'Đã lưu' : 'Đánh dấu'}
+              </button>
+            </div>
+            ${q.topic ? `<div class="question-topic">${q.topic}</div>` : ''}
+            <div class="question-body">${q.question}</div>
+            ${itemImages}
+            <div class="options-stack">
+              ${Object.keys(q.options).map(k => `
+                <div class="option-row ${k === q.answer ? 'active-correct' : ''}" style="pointer-events: none;">
+                  <div class="opt-badge">${k}</div>
+                  <div class="opt-text">${this.formatOptionText(q.options[k])} ${k === q.answer ? '✔' : ''}${this.renderOptionNoteBadge(q, k)}</div>
+                </div>
+              `).join('')}
+            </div>
+            ${this.renderKnowledgeBoxes({
+              answer: q.answer,
+              explanation: q.explanation,
+              tip: q.tip,
+              lengthNote: q.lengthNote,
+              isLongestCorrect: q.isLongestCorrect
+            })}
+          </div>
+        `;
+      }).join('')}
+    `;
   },
 
   toggleMobileSidebar() {
