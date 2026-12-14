@@ -1772,47 +1772,148 @@ window.App = {
   renderExamSetup() {
     const minutesSelect = document.getElementById('exam-minutes-select');
     if (minutesSelect) minutesSelect.value = "90";
+    this.updateExamRatioPreview();
+  },
+
+  onExamRatioPresetChange() {
+    const src = document.getElementById('exam-source-select')?.value || 'core_only';
+    const slider = document.getElementById('exam-core-ratio-slider');
+    if (!slider) return;
+    if (src === 'core_only') slider.value = 100;
+    else if (src === 'ratio_70_30') slider.value = 70;
+    else if (src === 'ratio_50_50') slider.value = 50;
+    else if (src === 'ratio_natural') slider.value = 48;
+    else if (src === 'ext_only') slider.value = 0;
+    this.updateExamRatioPreview();
+  },
+
+  onExamSliderChange() {
+    const srcSelect = document.getElementById('exam-source-select');
+    const slider = document.getElementById('exam-core-ratio-slider');
+    if (srcSelect && slider) {
+      const val = Number(slider.value);
+      if (val === 100) srcSelect.value = 'core_only';
+      else if (val === 70) srcSelect.value = 'ratio_70_30';
+      else if (val === 50) srcSelect.value = 'ratio_50_50';
+      else if (val === 0) srcSelect.value = 'ext_only';
+      else srcSelect.value = 'custom';
+    }
+    this.updateExamRatioPreview();
+  },
+
+  updateExamRatioPreview() {
+    const count = Number(document.getElementById('exam-count-select')?.value) || 100;
+    const slider = document.getElementById('exam-core-ratio-slider');
+    const corePct = slider ? Number(slider.value) : 100;
+    const extPct = 100 - corePct;
+
+    const corePctEl = document.getElementById('exam-core-pct-label');
+    const extPctEl = document.getElementById('exam-ext-pct-label');
+    const previewEl = document.getElementById('exam-ratio-preview');
+
+    if (corePctEl) corePctEl.textContent = `${corePct}%`;
+    if (extPctEl) extPctEl.textContent = `${extPct}%`;
+    if (previewEl) {
+      const coreCount = Math.min(701, Math.round((count * corePct) / 100));
+      const extCount = Math.min(750, count - coreCount);
+      previewEl.textContent = `Đề ${count} câu = ${coreCount} câu nền (trong 701 gốc) + ${extCount} câu ngoài (trong 750 bổ sung)`;
+    }
   },
 
   async startExamFromForm() {
     const count = Number(document.getElementById('exam-count-select').value) || 100;
     const mode = document.getElementById('exam-mode-select').value || 'balanced';
     const minutes = Number(document.getElementById('exam-minutes-select').value) || 90;
+    const sourceSelect = document.getElementById('exam-source-select')?.value || 'core_only';
+    const coreRatio = Number(document.getElementById('exam-core-ratio-slider')?.value ?? 100);
+    const sourceMode = sourceSelect === 'core_only' ? 'core_only' : (sourceSelect === 'ext_only' ? 'ext_only' : 'mixed');
 
-    let title = `Đề thi trắc nghiệm ${count} câu (${mode === 'balanced' ? 'Trộn chuẩn 9 chương' : 'Ngẫu nhiên'})`;
-    if (mode === 'wrong') title = `Đề thi ôn tập các câu hay sai (${count} câu)`;
-    if (mode === 'hard') title = `Đề thi các câu Khó phân loại (${count} câu)`;
-    if (mode === 'longest') title = `Đề thi các câu Đáp án dài là đúng (${count} câu)`;
+    const ratioTag = coreRatio === 100
+      ? 'Chỉ 700 câu nền'
+      : (coreRatio === 0 ? 'Chỉ 750 câu ngoài' : `${coreRatio}% Nền / ${100 - coreRatio}% Ngoài`);
 
-    await this.generateAndStartExam({ count, mode, timerMinutes: minutes, title });
+    let title = `Đề thi ${count} câu (${ratioTag} • ${mode === 'balanced' ? 'Cân đối chương' : 'Ngẫu nhiên'})`;
+    if (mode === 'wrong') title = `Đề thi các câu hay sai (${count} câu • ${ratioTag})`;
+    if (mode === 'hard') title = `Đề thi câu Khó phân loại (${count} câu • ${ratioTag})`;
+    if (mode === 'longest') title = `Đề thi câu Đáp án dài là đúng (${count} câu • ${ratioTag})`;
+
+    await this.generateAndStartExam({ count, mode, sourceMode, coreRatio, timerMinutes: minutes, title });
   },
 
-  async generateAndStartExam({ count = 100, mode = 'balanced', chapter = null, customPool = null, timerMinutes = 90, title = 'Đề thi 100 câu' }) {
+  async generateAndStartExam({ count = 100, mode = 'balanced', chapter = null, sourceMode = 'core_only', coreRatio = 100, customPool = null, timerMinutes = 90, title = 'Đề thi 100 câu' }) {
     try {
       this.showToast('Đang tạo đề thi & đảo vị trí A-B-C-D...');
       let examData = null;
 
       if (mode !== 'custom_pool') {
-        examData = await API.generateExam({ count, mode, chapter }).catch(() => null);
+        examData = await API.generateExam({ count, mode, chapter, sourceMode, coreRatio }).catch(() => null);
       }
 
       if (!examData || !examData.questions || examData.questions.length === 0) {
         // Local exam generation
         const allQ = this.getStaticQuestions();
+        const shuffleArr = (arr) => [...arr].sort(() => Math.random() - 0.5);
+        const pickLocalByMode = (sourceList, targetCount) => {
+          if (targetCount <= 0 || sourceList.length === 0) return [];
+          const actualCount = Math.min(targetCount, sourceList.length);
+          if (mode === 'hard') {
+            return shuffleArr(sourceList.filter(q => !q.isLongestCorrect && q.studyPriority !== 'longest')).slice(0, actualCount);
+          }
+          if (mode === 'longest') {
+            return shuffleArr(sourceList.filter(q => q.isLongestCorrect || q.studyPriority === 'longest')).slice(0, actualCount);
+          }
+          if (mode === 'wrong') {
+            const localWrong = JSON.parse(localStorage.getItem('local_wrong') || '{}');
+            return shuffleArr(sourceList.filter(q => (localWrong[q.id] || 0) > 0)).slice(0, actualCount);
+          }
+          if (mode === 'balanced') {
+            const byKey = {};
+            sourceList.forEach(q => {
+              const key = q.chapter + (q.id > 701 && q.topic ? `::${q.topic}` : '');
+              if (!byKey[key]) byKey[key] = [];
+              byKey[key].push(q);
+            });
+            const selected = [];
+            for (const key in byKey) {
+              const list = shuffleArr(byKey[key]);
+              const quota = Math.max(1, Math.round((list.length / sourceList.length) * actualCount));
+              selected.push(...list.slice(0, quota));
+            }
+            let res = shuffleArr(selected);
+            if (res.length > actualCount) res = res.slice(0, actualCount);
+            else if (res.length < actualCount) {
+              const used = new Set(res.map(q => q.id));
+              res.push(...shuffleArr(sourceList.filter(q => !used.has(q.id))).slice(0, actualCount - res.length));
+            }
+            return res;
+          }
+          return shuffleArr(sourceList).slice(0, actualCount);
+        };
+
         let pool = [];
         if (mode === 'custom_pool' && Array.isArray(customPool)) {
-          pool = [...customPool];
+          pool = shuffleArr(customPool).slice(0, count);
         } else if (mode === 'chapter' && chapter) {
-          pool = allQ.filter(q => q.chapter.toLowerCase() === chapter.toLowerCase());
-        } else if (mode === 'hard') {
-          pool = allQ.filter(q => !q.isLongestCorrect && q.studyPriority !== 'longest');
-        } else if (mode === 'longest') {
-          pool = allQ.filter(q => q.isLongestCorrect || q.studyPriority === 'longest');
+          pool = shuffleArr(allQ.filter(q => q.chapter.toLowerCase() === chapter.toLowerCase())).slice(0, count);
         } else {
-          pool = allQ;
+          const coreList = allQ.filter(q => q.id <= 701);
+          const extList = allQ.filter(q => q.id > 701);
+          let pct = Number.isFinite(Number(coreRatio)) ? Math.min(100, Math.max(0, Number(coreRatio))) : 100;
+          if (sourceMode === 'core_only') pct = 100;
+          else if (sourceMode === 'ext_only') pct = 0;
+
+          const desiredCore = Math.round((count * pct) / 100);
+          const desiredExt = count - desiredCore;
+          const pickedCore = pickLocalByMode(coreList, desiredCore);
+          const pickedExt = pickLocalByMode(extList, desiredExt);
+          pool = shuffleArr([...pickedCore, ...pickedExt]);
+
+          if (pool.length < count) {
+            const usedIds = new Set(pool.map(q => q.id));
+            const fallbackPool = pct === 100 ? coreList : (pct === 0 ? extList : allQ);
+            pool = shuffleArr([...pool, ...pickLocalByMode(fallbackPool.filter(q => !usedIds.has(q.id)), count - pool.length)]);
+          }
         }
-        // Shuffle question order
-        pool = [...pool].sort(() => Math.random() - 0.5).slice(0, count);
         examData = {
           examId: 'exam_' + Date.now(),
           questions: pool.map((q, idx) => ({ ...q, examIndex: idx + 1 }))

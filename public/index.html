@@ -350,27 +350,51 @@
           <h3 style="font-size: 1.35rem; font-weight: 800; text-align: center; margin-bottom: 0.35rem;">
             Tạo Đề Thi Thử Trắc Nghiệm
           </h3>
-          <p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.75rem;">
-            Hệ thống bốc ngẫu nhiên câu hỏi từ ngân hàng 701 câu, tính giờ và chấm điểm tự động.
+          <p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.5rem;">
+            Bốc ngẫu nhiên theo tỉ lệ chuẩn từng chương, có thể chọn <strong>chỉ 700 câu nền</strong> hoặc trộn với <strong>750 câu ngoài</strong> theo tỉ lệ tùy ý.
           </p>
 
-          <div class="control-field" style="margin-bottom: 1.25rem;">
+          <div class="control-field" style="margin-bottom: 1.1rem;">
             <label for="exam-count-select" style="font-weight: 700; font-size: 0.825rem;">Số lượng câu hỏi:</label>
-            <select id="exam-count-select" class="select-modern" style="padding: 0.65rem;">
+            <select id="exam-count-select" class="select-modern" style="padding: 0.65rem;" onchange="App.updateExamRatioPreview()">
               <option value="100" selected>100 câu hỏi (Chuẩn đề thi Cấp 3)</option>
               <option value="50">50 câu hỏi (Thi nhanh 45 phút)</option>
               <option value="25">25 câu hỏi (Kiểm tra nhanh 20 phút)</option>
-              <option value="700">Tất cả 701 câu hỏi (Ôn tập toàn diện)</option>
+              <option value="701">Tất cả 701 câu nền</option>
+              <option value="1451">Tất cả 1.451 câu (Nền + Ngoài)</option>
             </select>
           </div>
 
-          <div class="control-field" style="margin-bottom: 1.25rem;">
+          <div class="control-field" style="margin-bottom: 1.1rem; padding: 0.9rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-subtle);">
+            <label for="exam-source-select" style="font-weight: 700; font-size: 0.825rem;">Nguồn câu hỏi &amp; Tỷ lệ (700 câu nền vs 750 câu ngoài):</label>
+            <select id="exam-source-select" class="select-modern" style="padding: 0.65rem; margin-top: 0.35rem;" onchange="App.onExamRatioPresetChange()">
+              <option value="core_only" selected>📌 Chỉ trong 700 câu nền (100% Nền • 0% Ngoài)</option>
+              <option value="ratio_70_30">⚖️ Trộn 70% Câu nền / 30% Câu ngoài</option>
+              <option value="ratio_50_50">⚖️ Trộn 50% Câu nền / 50% Câu ngoài</option>
+              <option value="ratio_natural">📊 Theo tỷ lệ số lượng thực tế (~48% Nền / 52% Ngoài)</option>
+              <option value="ext_only">➕ Chỉ trong 750 câu ngoài (0% Nền • 100% Ngoài)</option>
+              <option value="custom">🎛️ Tự kéo thanh tỷ lệ % tùy chỉnh</option>
+            </select>
+
+            <div id="exam-ratio-slider-wrap" style="margin-top: 0.75rem;">
+              <div style="display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 600; margin-bottom: 0.3rem;">
+                <span style="color: var(--accent-primary);">700 câu nền: <strong id="exam-core-pct-label">100%</strong></span>
+                <span style="color: #7c3aed;">750 câu ngoài: <strong id="exam-ext-pct-label">0%</strong></span>
+              </div>
+              <input type="range" id="exam-core-ratio-slider" min="0" max="100" step="5" value="100" oninput="App.onExamSliderChange()" style="width: 100%; accent-color: var(--accent-primary); cursor: pointer;" />
+              <div id="exam-ratio-preview" style="margin-top: 0.4rem; font-size: 0.78rem; color: var(--text-muted); text-align: center; font-weight: 600;">
+                Đề 100 câu = 100 câu nền + 0 câu ngoài
+              </div>
+            </div>
+          </div>
+
+          <div class="control-field" style="margin-bottom: 1.1rem;">
             <label for="exam-mode-select" style="font-weight: 700; font-size: 0.825rem;">Phương thức trộn đề:</label>
             <select id="exam-mode-select" class="select-modern" style="padding: 0.65rem;">
-              <option value="balanced" selected>Trộn cân đối theo tỉ lệ 9 chương (Khuyên dùng)</option>
-              <option value="hard">🔥 Chỉ thi các câu Khó phân loại (439 câu cần học trước)</option>
-              <option value="longest">📏 Chỉ thi các câu Đáp án dài hơn là đúng (262 câu học sau)</option>
-              <option value="random">Trộn ngẫu nhiên hoàn toàn từ 701 câu</option>
+              <option value="balanced" selected>Trộn cân đối theo tỉ lệ các chương (Khuyên dùng)</option>
+              <option value="hard">🔥 Chỉ thi các câu Khó phân loại (Cần học trước)</option>
+              <option value="longest">📏 Chỉ thi các câu Đáp án dài hơn là đúng (Học sau)</option>
+              <option value="random">Trộn ngẫu nhiên hoàn toàn trong nguồn đã chọn</option>
               <option value="wrong">Chỉ thi các câu đã từng trả lời sai</option>
             </select>
           </div>
@@ -615,16 +639,16 @@
   <div id="toast-shelf" class="toast-shelf"></div>
 
   <!-- Static Questions Data (Guarantees 100% offline & instant load) -->
-  <script src="js/questions-data.js?v=12"></script>
+  <script src="js/questions-data.js?v=13"></script>
   <!-- Knowledge & Golden Signs Guide -->
-  <script src="js/knowledge-guide.js?v=12"></script>
+  <script src="js/knowledge-guide.js?v=13"></script>
   <!-- Confused / Similar Question Clusters -->
-  <script src="js/confused-clusters.js?v=12"></script>
+  <script src="js/confused-clusters.js?v=13"></script>
   <!-- Audio Web API -->
-  <script src="js/audio.js?v=12"></script>
+  <script src="js/audio.js?v=13"></script>
   <!-- API Client -->
-  <script src="js/api.js?v=12"></script>
+  <script src="js/api.js?v=13"></script>
   <!-- Main Application Logic -->
-  <script src="js/app.js?v=12"></script>
+  <script src="js/app.js?v=13"></script>
 </body>
 </html>

@@ -132,8 +132,8 @@ app.delete('/api/wrong-questions/:id', (req, res) => {
 // 10. Generate mock exam
 app.post('/api/exam/generate', (req, res) => {
   try {
-    const { count = 100, mode = 'balanced', chapter } = req.body;
-    const exam = DB.generateExam({ count, mode, chapter });
+    const { count = 100, mode = 'balanced', chapter, sourceMode = 'core_only', coreRatio = 100 } = req.body;
+    const exam = DB.generateExam({ count, mode, chapter, sourceMode, coreRatio });
     res.json({ success: true, data: exam });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });

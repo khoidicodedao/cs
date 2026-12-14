@@ -338,59 +338,79 @@ const DB = {
     return { success: true, questionId: qId };
   },
 
-  generateExam({ count = 100, mode = 'balanced', chapter = null } = {}) {
+  generateExam({ count = 100, mode = 'balanced', chapter = null, sourceMode = 'core_only', coreRatio = 100 } = {}) {
     reloadQuestionsIfNeeded();
     let pool = [];
     count = Math.min(Math.max(Number(count) || 100, 10), questions.length);
 
+    const pickByMode = (sourceList, targetCount) => {
+      if (targetCount <= 0 || sourceList.length === 0) return [];
+      const actualCount = Math.min(targetCount, sourceList.length);
+      if (mode === 'hard') {
+        return shuffle(sourceList.filter(q => !q.isLongestCorrect && q.studyPriority !== 'longest')).slice(0, actualCount);
+      }
+      if (mode === 'longest') {
+        return shuffle(sourceList.filter(q => q.isLongestCorrect || q.studyPriority === 'longest')).slice(0, actualCount);
+      }
+      if (mode === 'wrong') {
+        const userData = loadUserData();
+        const wrongIds = new Set(
+          Object.keys(userData.wrongQuestions)
+            .filter(id => userData.wrongQuestions[id].wrongCount > 0)
+            .map(Number)
+        );
+        return shuffle(sourceList.filter(q => wrongIds.has(q.id))).slice(0, actualCount);
+      }
+      if (mode === 'balanced') {
+        const byChapter = {};
+        sourceList.forEach(q => {
+          const key = q.chapter + (q.id > 701 && q.topic ? `::${q.topic}` : '');
+          if (!byChapter[key]) byChapter[key] = [];
+          byChapter[key].push(q);
+        });
+        const selected = [];
+        const totalQ = sourceList.length;
+        for (const key in byChapter) {
+          const chapQuestions = shuffle(byChapter[key]);
+          const quota = Math.max(1, Math.round((chapQuestions.length / totalQ) * actualCount));
+          selected.push(...chapQuestions.slice(0, quota));
+        }
+        let res = shuffle(selected);
+        if (res.length > actualCount) {
+          res = res.slice(0, actualCount);
+        } else if (res.length < actualCount) {
+          const resIds = new Set(res.map(q => q.id));
+          const remaining = shuffle(sourceList.filter(q => !resIds.has(q.id)));
+          res.push(...remaining.slice(0, actualCount - res.length));
+        }
+        return res;
+      }
+      return shuffle(sourceList).slice(0, actualCount);
+    };
+
     if (mode === 'chapter' && chapter) {
-      pool = questions.filter(q => q.chapter.toLowerCase() === chapter.toLowerCase());
-      pool = shuffle(pool).slice(0, count);
-    } else if (mode === 'hard') {
-      pool = questions.filter(q => !q.isLongestCorrect && q.studyPriority !== 'longest');
-      pool = shuffle(pool).slice(0, count);
-    } else if (mode === 'longest') {
-      pool = questions.filter(q => q.isLongestCorrect || q.studyPriority === 'longest');
-      pool = shuffle(pool).slice(0, count);
-    } else if (mode === 'wrong') {
-      const userData = loadUserData();
-      const wrongIds = new Set(
-        Object.keys(userData.wrongQuestions)
-          .filter(id => userData.wrongQuestions[id].wrongCount > 0)
-          .map(Number)
-      );
-      pool = questions.filter(q => wrongIds.has(q.id));
-      pool = shuffle(pool).slice(0, count);
-    } else if (mode === 'balanced') {
-      // Balanced distribution according to proportions of 700 questions:
-      // CCNA: 84 (~12%), CEH: 84 (~12%), Cloud+: 25 (~4%), CSA: 108 (~15%),
-      // CTIA: 73 (~10%), CHFI: 73 (~10%), ECIH: 108 (~15%), GCFE: 73 (~11%), GCIA: 73 (~11%)
-      const byChapter = {};
-      questions.forEach(q => {
-        if (!byChapter[q.chapter]) byChapter[q.chapter] = [];
-        byChapter[q.chapter].push(q);
-      });
-
-      const selected = [];
-      const totalQ = questions.length;
-      for (const chap in byChapter) {
-        const chapQuestions = shuffle(byChapter[chap]);
-        const quota = Math.max(1, Math.round((chapQuestions.length / totalQ) * count));
-        selected.push(...chapQuestions.slice(0, quota));
-      }
-
-      // Adjust to exactly count
-      pool = shuffle(selected);
-      if (pool.length > count) {
-        pool = pool.slice(0, count);
-      } else if (pool.length < count) {
-        const poolIds = new Set(pool.map(q => q.id));
-        const remaining = shuffle(questions.filter(q => !poolIds.has(q.id)));
-        pool.push(...remaining.slice(0, count - pool.length));
-      }
+      pool = shuffle(questions.filter(q => q.chapter.toLowerCase() === chapter.toLowerCase())).slice(0, count);
     } else {
-      // Pure random shuffle
-      pool = shuffle(questions).slice(0, count);
+      const coreList = questions.filter(q => q.id <= 701);
+      const extList = questions.filter(q => q.id > 701);
+      let pct = Number.isFinite(Number(coreRatio)) ? Math.min(100, Math.max(0, Number(coreRatio))) : 100;
+      if (sourceMode === 'core_only') pct = 100;
+      else if (sourceMode === 'ext_only') pct = 0;
+
+      const desiredCore = Math.round((count * pct) / 100);
+      const desiredExt = count - desiredCore;
+
+      const pickedCore = pickByMode(coreList, desiredCore);
+      const pickedExt = pickByMode(extList, desiredExt);
+      pool = shuffle([...pickedCore, ...pickedExt]);
+
+      // Fill remainder if one side had fewer matching questions (e.g. wrong bank)
+      if (pool.length < count) {
+        const usedIds = new Set(pool.map(q => q.id));
+        const fallbackPool = pct === 100 ? coreList : (pct === 0 ? extList : questions);
+        const extra = pickByMode(fallbackPool.filter(q => !usedIds.has(q.id)), count - pool.length);
+        pool = shuffle([...pool, ...extra]);
+      }
     }
 
     // Prepare exam questions: omit answer and explanation
