@@ -427,6 +427,13 @@ window.App = {
         if (params.clusterId) this.state.confused.clusterId = params.clusterId;
         this.renderConfusedView();
         break;
+      case 'soc-dfir': {
+        const iframe = document.getElementById('soc-dfir-iframe');
+        if (iframe && !iframe.getAttribute('src')) {
+          iframe.setAttribute('src', 'On_thi_SOC_DFIR_tuong_tac.html');
+        }
+        break;
+      }
     }
   },
 

@@ -109,6 +109,14 @@
               <span>Tra cứu</span>
             </a>
           </li>
+          <li>
+            <a class="nav-link" data-nav="soc-dfir">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0115 18.257V17.25m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25m18 0A2.25 2.25 0 0018.75 3H5.25A2.25 2.25 0 003 5.25m18 0V12a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 12V5.25" />
+              </svg>
+              <span>Lab SOC/DFIR</span>
+            </a>
+          </li>
         </ul>
       </nav>
     </div>
@@ -137,6 +145,9 @@
             </button>
             <button class="btn btn-secondary" data-nav="confused" title="Tổng hợp các cụm câu giống nhau & dễ nhầm đáp án trong 700 câu gốc + câu liên quan">
               🔀 Câu giống nhau & Dễ nhầm
+            </button>
+            <button class="btn btn-secondary" data-nav="soc-dfir" title="Bản đồ lab SOC/DFIR tương tác: 28 vector tấn công, Event Viewer, pfSense, Flashcard & Lệnh">
+              🛡️ Bản đồ Lab SOC/DFIR Tương tác
             </button>
           </div>
         </div>
@@ -628,6 +639,23 @@
       <div id="confused-content-container"></div>
     </section>
 
+    <!-- 11. INTERACTIVE SOC/DFIR LAB VIEW -->
+    <section id="view-soc-dfir" class="view-panel">
+      <div class="section-heading" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+          <h3>🛡️ Bản Đồ Lab SOC / DFIR Tương Tác</h3>
+          <span style="font-size: 0.82rem; color: var(--text-muted);">Mô phỏng 28 vector tấn công, 12 chương giáo trình, Event Viewer 4662, rule pfSense, Flashcard &amp; gõ lệnh thực hành.</span>
+        </div>
+        <a href="On_thi_SOC_DFIR_tuong_tac.html" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
+          ↗ Mở toàn màn hình (Tab mới)
+        </a>
+      </div>
+
+      <div class="card-question" style="padding: 0; overflow: hidden; border-radius: var(--radius-md);">
+        <iframe id="soc-dfir-iframe" title="Bản đồ lab SOC DFIR tương tác" style="width: 100%; height: calc(100vh - 170px); min-height: 620px; border: 0; display: block; background: #16191c;"></iframe>
+      </div>
+    </section>
+
   </main>
 
   <!-- Image Lightbox Modal -->
@@ -639,16 +667,16 @@
   <div id="toast-shelf" class="toast-shelf"></div>
 
   <!-- Static Questions Data (Guarantees 100% offline & instant load) -->
-  <script src="js/questions-data.js?v=13"></script>
+  <script src="js/questions-data.js?v=14"></script>
   <!-- Knowledge & Golden Signs Guide -->
-  <script src="js/knowledge-guide.js?v=13"></script>
+  <script src="js/knowledge-guide.js?v=14"></script>
   <!-- Confused / Similar Question Clusters -->
-  <script src="js/confused-clusters.js?v=13"></script>
+  <script src="js/confused-clusters.js?v=14"></script>
   <!-- Audio Web API -->
-  <script src="js/audio.js?v=13"></script>
+  <script src="js/audio.js?v=14"></script>
   <!-- API Client -->
-  <script src="js/api.js?v=13"></script>
+  <script src="js/api.js?v=14"></script>
   <!-- Main Application Logic -->
-  <script src="js/app.js?v=13"></script>
+  <script src="js/app.js?v=14"></script>
 </body>
 </html>
