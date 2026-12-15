@@ -1709,6 +1709,25 @@ body {
   line-height: 1.45;
 }
 
+.mobile-topic-strip {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-topic-strip {
+    display: flex;
+    gap: 0.4rem;
+    overflow-x: auto;
+    padding: 0.25rem 0 0.55rem;
+    margin-bottom: 0.35rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mobile-topic-strip .study-pill {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
 /* Knowledge & Golden Signs Guide Styles */
 .study-guide-banner {
   background: var(--bg-card);

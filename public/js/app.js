@@ -1242,6 +1242,14 @@ window.App = {
     this.renderStudyQuestion();
   },
 
+  setStudyTopic(topicName) {
+    this.state.study.topic = topicName || 'all';
+    const topicSelect = document.getElementById('study-topic-select');
+    if (topicSelect) topicSelect.value = this.state.study.topic;
+    if (window.AudioManager) window.AudioManager.playClick();
+    this.loadChapterQuestions();
+  },
+
   toggleShuffleStudyOptions() {
     this.state.study.shuffleOptions = !this.state.study.shuffleOptions;
     let filtered = this.applyPriorityFilterAndSort(
@@ -1329,7 +1337,7 @@ window.App = {
   },
 
   renderStudyQuestion() {
-    const { allChapterQuestions = [], questions, currentIndex, currentResult, mode, isFlipped, showTip, priority, docFilter = 'all', chapter, shuffleOptions, hideLengthTags } = this.state.study;
+    const { allChapterQuestions = [], questions, currentIndex, currentResult, mode, isFlipped, showTip, priority, docFilter = 'all', topic = 'all', chapter, shuffleOptions, hideLengthTags } = this.state.study;
     const container = document.getElementById('study-question-container');
     if (!container) return;
 
@@ -1347,6 +1355,36 @@ window.App = {
       const c = (this.state.chapters || []).find(ch => ch.name === name);
       return c ? c.totalQuestions : this.getStaticQuestions().filter(x => x.chapter === name).length;
     };
+
+    const isSuppChapter = ['Phần bổ sung', 'Bổ sung sát đề gốc'].includes(chapter);
+    let suppTopicPillsHtml = '';
+    if (isSuppChapter) {
+      const chapAll = this.getStaticQuestions().filter(x => x.chapter === chapter);
+      const tMap = {};
+      chapAll.forEach(x => {
+        const t = x.topic || 'Khác';
+        tMap[t] = (tMap[t] || 0) + 1;
+      });
+      const topicEntries = Object.entries(tMap).sort((a, b) => a[0].localeCompare(b[0], 'vi', { numeric: true }));
+      suppTopicPillsHtml = `
+        <div class="study-bar-row" style="padding-top: 0.45rem; border-top: 1px dashed var(--border-subtle);">
+          <div class="study-pills-group" style="width: 100%;">
+            <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">📚 Chia theo Dạng câu (Học dần):</span>
+            <button type="button" class="study-pill ${topic === 'all' ? 'active' : ''}" onclick="App.setStudyTopic('all')">
+              Tất cả (${chapAll.length})
+            </button>
+            ${topicEntries.map(([tName, cnt]) => {
+              const safeAttr = tName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+              return `
+                <button type="button" class="study-pill ${topic === tName ? 'active' : ''}" onclick="App.setStudyTopic('${safeAttr}')">
+                  ${tName} (${cnt})
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
 
     const quickBarHtml = `
       <div class="desktop-quick-bar-wrapper">
@@ -1369,7 +1407,8 @@ window.App = {
               📝 Thi thử phần đang ôn (${questions.length} câu • Đảo A-B-C-D)
             </button>
           </div>
-          ${!['Phần bổ sung', 'Bổ sung sát đề gốc'].includes(chapter) ? `
+          ${suppTopicPillsHtml}
+          ${!isSuppChapter ? `
             <div class="study-bar-row" style="padding-top: 0.4rem; border-top: 1px dashed var(--border-subtle);">
               <div class="study-pills-group">
                 <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">Đối chiếu đề 1109:</span>
@@ -1571,9 +1610,31 @@ window.App = {
       });
     }
 
+    let mobileTopicStripHtml = '';
+    if (isSuppChapter && suppTopicPillsHtml) {
+      const chapAll = this.getStaticQuestions().filter(x => x.chapter === chapter);
+      const tMap = {};
+      chapAll.forEach(x => {
+        const t = x.topic || 'Khác';
+        tMap[t] = (tMap[t] || 0) + 1;
+      });
+      const topicEntries = Object.entries(tMap).sort((a, b) => a[0].localeCompare(b[0], 'vi', { numeric: true }));
+      mobileTopicStripHtml = `
+        <div class="mobile-topic-strip">
+          <button type="button" class="study-pill ${topic === 'all' ? 'active' : ''}" onclick="App.setStudyTopic('all')">Tất cả (${chapAll.length})</button>
+          ${topicEntries.map(([tName, cnt]) => {
+            const safeAttr = tName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const shortLabel = tName.split('—')[0].trim();
+            return `<button type="button" class="study-pill ${topic === tName ? 'active' : ''}" onclick="App.setStudyTopic('${safeAttr}')" title="${tName}">${shortLabel} (${cnt})</button>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
     container.innerHTML = `
       ${quickBarHtml}
       ${inlineGuideHtml}
+      ${mobileTopicStripHtml}
       <div class="mobile-question-nav" id="mobile-question-nav">
         <button type="button" class="mq-nav-btn" onclick="App.prevStudyQuestion()" ${currentIndex === 0 ? 'disabled' : ''} aria-label="Câu trước">←</button>
         <button type="button" class="mq-nav-center" onclick="App.toggleMobileSidebar()" title="Mở bảng câu hỏi">
