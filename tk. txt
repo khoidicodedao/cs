@@ -1,0 +1,457 @@
+LỆNH PHÒNG THI SOC/DFIR - BẢN ĐỂ HỌC
+====================================
+
+CÁCH DÙNG
+- Dòng bắt đầu bằng # là giải thích. Dòng dưới nó là lệnh, mỗi lệnh 1 dòng.
+- Chữ IN HOA là chỗ phải thay. Vào phòng thi: mở Notepad, Ctrl+H thay 1 lần cho cả file:
+    IP_HACKER  IP_C2  IP_WEB  IP_AD  IP_PC        = IP trong đề
+    INDEX_WEB  INDEX_FW  INDEX_AD  INDEX_PC       = tên index (lấy ở câu S1)
+    NGAY_1  NGAY_2                                = ngày tấn công và ngày kế tiếp, dạng 2026-11-29
+- IP của lab cũ để dễ hình dung: web 192.168.10.5, AD 192.168.12.12, PC 192.168.36.100, C2 172.23.0.3
+- Báo cáo luôn ghi giờ UTC. Log ghi +07:00 thì trừ 7 giờ.
+
+THỨ TỰ LÀM: Splunk S1 -> Web -> pfSense -> AD -> PC -> khắc phục -> kiểm tra lại
+
+MỤC LỤC
+ 0. 12 lệnh thuộc trước tiên
+ 1. Splunk
+ 2. WebServer (Linux)
+ 3. pfSense
+ 4. AD và PC (Windows)
+ 5. Khắc phục
+ 6. Phần thêm: Docker, auditd, .git, FTP, pcap
+ 7. Event ID và mã phải nhớ
+ 8. Lệnh không ra kết quả thì làm gì
+
+
+====================================
+0. 12 LỆNH THUỘC TRƯỚC TIÊN
+====================================
+
+# 1. Splunk: có index nào, log từ giờ nào đến giờ nào
+| tstats count min(_time) as first max(_time) as last where index=* by index sourcetype | convert ctime(first) ctime(last)
+
+# 2. Splunk: IP nào gọi web nhiều nhất, dùng công cụ gì
+index=INDEX_WEB | stats count min(_time) as first by clientip useragent | sort -count | convert ctime(first)
+
+# 3. Splunk: tìm 1 IP / tên file / hash trên mọi máy
+index=* "GIA_TRI" | stats count min(_time) as first by index host | convert ctime(first)
+
+# 4. Splunk: DCSync
+index=INDEX_AD EventCode=4662 "1131f6ad*" | stats count min(_time) as first by Account_Name | convert ctime(first)
+
+# 5. Linux: SSH vào được / trượt
+zgrep -hE "Accepted|Failed password" /var/log/auth.log* | tail -50
+
+# 6. Linux: file mới trong ngày tấn công
+find /tmp /dev/shm /var/www -type f -newermt "NGAY_1" ! -newermt "NGAY_2" -ls
+
+# 7. Linux: kết nối mạng kèm tên tiến trình
+ss -tunap
+
+# 8. Linux: hash file
+md5sum FILE ; sha256sum FILE
+
+# 9. Windows: kết nối đang mở, rồi tra PID ra tên chương trình
+netstat -ano | findstr ESTABLISHED
+tasklist /fi "pid eq PID"
+
+# 10. Windows (PowerShell): task lạ
+Get-ScheduledTask | ? TaskPath -notlike "\Microsoft\*" | select TaskName,Date,State
+
+# 11. Windows (PowerShell): lọc Event ID
+Get-WinEvent -FilterHashtable @{LogName="Security";Id=4624,4625} -MaxEvents 50 | fl TimeCreated,Message
+
+# 12. Windows: hash file
+certutil -hashfile FILE MD5
+certutil -hashfile FILE SHA256
+
+
+====================================
+1. SPLUNK
+====================================
+Trước khi chạy: Time picker = All time. Preferences > Time zone = UTC.
+Số S ở đây đánh lại theo thứ tự làm bài, khác số S trong các file Word cũ.
+
+# S1. Kiểm kê: index, sourcetype, khung giờ (chạy đầu tiên)
+| tstats count min(_time) as first max(_time) as last where index=* by host index sourcetype | convert ctime(first) ctime(last)
+
+# S2. IP tấn công web và công cụ (nhìn UA: sqlmap, ffuf, nikto, gobuster, curl)
+index=INDEX_WEB | stats count min(_time) as first max(_time) as last by clientip useragent | sort -count | convert ctime(first) ctime(last)
+
+# S3. SQL Injection
+index=INDEX_WEB (uri="*UNION*" OR uri="*SLEEP*" OR uri="*%27*" OR uri="*AND%201=*") | table _time clientip method uri status useragent | sort 0 _time
+
+# S4. LFI / path traversal
+index=INDEX_WEB (uri="*../*" OR uri="*..%2f*" OR uri="*%00*" OR uri="*etc/passwd*") | table _time clientip uri status | sort 0 _time
+
+# S5. Upload: request POST của hacker (xem POST ngay trước webshell)
+index=INDEX_WEB clientip=IP_HACKER method=POST | table _time uri status bytes useragent | sort 0 _time
+
+# S6. Webshell và các lệnh hacker đã gõ (đã giải mã URL)
+index=INDEX_WEB (uri="*.php*cmd=*" OR uri="*.php*?c=*") | rex field=uri "[?&](cmd|c)=(?<cmd>[^&]+)" | eval cmd=urldecode(cmd) | table _time clientip uri cmd status | sort 0 _time
+
+# S7. pfSense: web đi vào AD/PC qua rule nào, cổng nào, pass hay block
+index=INDEX_FW "IP_WEB" ("IP_AD" OR "IP_PC") | rex "filterlog\[\d+\]:\s*\d+,[^,]*,[^,]*,(?<tracker>\d+),(?<iface>[^,]+),[^,]*,(?<action>\w+),(?<dir>\w+),4,(?:[^,]*,){7}(?<proto>\w+),\d+,(?<src>[\d.]+),(?<dst>[\d.]+),(?<sport>\d+),(?<dport>\d+)" | stats count min(_time) as first by tracker iface action src dst dport | sort first | convert ctime(first)
+
+# S7 bản ngắn, dễ nhớ (đọc log thô)
+index=INDEX_FW "IP_WEB" ("IP_AD" OR "IP_PC") | table _time _raw | sort 0 _time
+
+# S8. Brute force / spray: trượt nhiều rồi có vào được không
+index=INDEX_AD EventCode IN (4624,4625) | eval user=mvindex(Account_Name,-1) | stats count(eval(EventCode=4625)) as truot count(eval(EventCode=4624)) as vao min(_time) as first by Source_Network_Address user | where truot>3 | sort -truot | convert ctime(first)
+
+# S9. Kerberos / NTLM: 4768, 4769, 4771, 4776
+index=INDEX_AD EventCode IN (4768,4769,4771,4776) | eval user=coalesce(Account_Name,Logon_Account), src=coalesce(Client_Address,Source_Workstation) | stats count min(_time) as first by EventCode user src | sort -count | convert ctime(first)
+
+# S10. Kerberoasting (vé mã hoá RC4 = 0x17)
+index=INDEX_AD EventCode=4769 Ticket_Encryption_Type=0x17 | table _time Account_Name Service_Name Client_Address
+
+# S11. DCSync: tài khoản KHÔNG kết thúc bằng $ là đáng ngờ
+index=INDEX_AD EventCode=4662 ("1131f6aa-9c07-11d1-f79f-00c04fc2dcd2" OR "1131f6ad-9c07-11d1-f79f-00c04fc2dcd2") NOT Account_Name="*$" | stats count min(_time) as first max(_time) as last by Account_Name host | convert ctime(first) ctime(last)
+
+# S12. Đăng nhập từ máy khác sang (3 = mạng, 10 = RDP)
+(index=INDEX_AD OR index=INDEX_PC) EventCode=4624 Logon_Type IN (3,10) | eval user=mvindex(Account_Name,-1) | search NOT user="*$" | stats count min(_time) as first by host user Source_Network_Address Logon_Type | sort first | convert ctime(first)
+
+# S13. Persistence: task, service, user mới, thêm nhóm
+(index=INDEX_AD OR index=INDEX_PC) EventCode IN (4698,7045,4697,4720,4728,4732) | table _time host EventCode Account_Name _raw | sort 0 _time
+
+# S14. Lệnh đáng ngờ trên Windows (4688 hoặc Sysmon 1)
+(index=INDEX_AD OR index=INDEX_PC) EventCode IN (4688,1) ("powershell" OR "schtasks" OR "whoami" OR "net user" OR "certutil" OR "ADMIN$") | rex "Process Command Line:\s*(?<cmd>[^\r\n]+)" | eval cmd=coalesce(cmd,CommandLine) | table _time host EventCode cmd | sort 0 _time
+
+# S15. PowerShell đã giải mã
+index=* EventCode=4104 ("DownloadString" OR "IEX" OR "Invoke-" OR "FromBase64String") | table _time host _raw
+
+# S16. Máy nào gọi về C2
+index=* "IP_C2" | stats count min(_time) as first max(_time) as last by index host | sort first | convert ctime(first) ctime(last)
+
+# S17. Kill chain: gộp mọi nguồn theo thứ tự thời gian
+(index=INDEX_WEB uri="*cmd=*") OR (index=INDEX_FW "IP_WEB" "IP_AD") OR ((index=INDEX_AD OR index=INDEX_PC) EventCode IN (4662,4698,7045)) | eval phase=case(index="INDEX_WEB","2 Webshell", index="INDEX_FW","3 Pivot", EventCode=4662,"4 DCSync", true(),"5 Persistence") | stats count min(_time) as first by phase index host | sort first | convert ctime(first)
+
+# Khung để tự viết 1 câu SPL bất kỳ
+index=TEN DIEU_KIEN | stats count min(_time) as first by TRUONG | sort -count | convert ctime(first)
+
+
+====================================
+2. WEBSERVER (LINUX) - chạy bằng root
+====================================
+
+--- 2.1 Web log ---
+Log ở: /var/log/apache2/access.log hoặc /var/log/nginx/access.log
+
+# Vào thư mục log trước (nginx thì đổi tên thư mục)
+cd /var/log/apache2
+
+# IP nào gọi nhiều nhất
+zcat -f access.log* | awk '{print $1}' | sort | uniq -c | sort -rn | head
+
+# User-Agent nào nhiều nhất
+zcat -f access.log* | awk -F'"' '{print $6}' | sort | uniq -c | sort -rn | head
+
+# Mọi request của hacker: giờ, method, URI, status
+zcat -f access.log* | grep -F "IP_HACKER " | awk '{print $4,$6,$7,$9}' | head -200
+
+# Dấu hiệu SQLi, LFI, webshell
+zcat -f access.log* | grep -iE "union|select|sleep\(|%27|\.\./|etc/passwd|\.php\?(cmd|c)="
+
+--- 2.2 Webshell và file lạ ---
+
+# File có hàm nguy hiểm
+grep -rlE "system\(|shell_exec|passthru|eval\(" /var/www
+
+# File mới trong khung giờ, ghi rõ UTC (Z = UTC, sửa giờ để thu hẹp)
+find /tmp /var/tmp /dev/shm /var/www -type f -newermt "NGAY_1T00:00:00Z" ! -newermt "NGAY_2T00:00:00Z" -ls
+
+# Hash và giờ của file (Modify sửa giả được, Change thì khó giả)
+md5sum FILE ; sha256sum FILE ; TZ=UTC stat FILE
+
+# Tìm IP / URL của C2 trong file lạ
+strings FILE | grep -oE "https?://[^ ]+|([0-9]{1,3}\.){3}[0-9]{1,3}(:[0-9]+)?" | sort -u
+
+--- 2.3 Đăng nhập ---
+Log ở: /var/log/auth.log (Debian/Ubuntu) hoặc /var/log/secure (RHEL/CentOS)
+
+# IP brute force SSH
+zgrep -h "Failed password" /var/log/auth.log* | grep -oE "from [0-9.]+" | sort | uniq -c | sort -rn
+
+# Đăng nhập thành công
+zgrep -h "Accepted" /var/log/auth.log*
+
+# sudo, tạo user, đổi mật khẩu
+zgrep -hE "sudo:.*COMMAND|useradd|usermod|passwd\[" /var/log/auth.log*
+
+# Không có auth.log thì dùng journal
+journalctl -u ssh -u sshd --since "NGAY_1" --no-pager | grep -E "Accepted|Failed"
+
+# Ai đã vào / ai vào trượt
+last -Fi | head
+lastb -i | head
+
+--- 2.4 Tiến trình và mạng ---
+
+# Cây tiến trình: tìm www-data sinh ra sh, bash, python
+ps auxf
+
+# Tiến trình chạy từ /tmp, /dev/shm hoặc file đã bị xoá
+ls -l /proc/[0-9]*/exe 2>/dev/null | grep -E "/tmp|/dev/shm|deleted"
+
+# Kết nối tới C2
+ss -tunap | grep -F "IP_C2"
+
+--- 2.5 Persistence ---
+
+# Cron
+cat /etc/crontab ; ls -la /etc/cron.d /var/spool/cron/crontabs
+crontab -l -u www-data
+crontab -l -u root
+
+# Service và timer mới (file mới nhất ở trên)
+ls -lt /etc/systemd/system | head
+systemctl list-timers --all --no-pager
+
+# SSH key lạ
+cat /root/.ssh/authorized_keys /home/*/.ssh/authorized_keys
+
+# User có UID 0 (chỉ được có root)
+awk -F: '$3==0' /etc/passwd
+
+# File SUID (leo quyền)
+find / -perm -4000 -type f 2>/dev/null
+
+# File khởi động shell bị chèn lệnh
+grep -nE "curl|wget|nc |bash -i|/dev/tcp" /root/.bashrc /home/*/.bashrc /etc/profile
+
+# Lịch sử lệnh
+tail -50 /root/.bash_history /home/*/.bash_history
+
+
+====================================
+3. PFSENSE
+====================================
+Giao diện: Status > System Logs > Firewall. Shell: SSH rồi chọn 8.
+
+# Log của hacker và C2
+grep -hE "IP_HACKER|IP_C2" /var/log/filter.log | tail -60
+
+# Web đi vào AD hoặc PC
+grep -h "IP_WEB" /var/log/filter.log | grep -E "IP_AD|IP_PC" | tail -50
+
+# Tra rule: TRACKER là số ở cột thứ 4 của dòng filterlog
+pfctl -vvsr | grep -A2 "ridentifier TRACKER"
+
+# Kết nối đang mở
+pfctl -ss | grep -E "IP_HACKER|IP_C2|IP_WEB"
+
+# Cảnh báo Snort
+tail -50 /var/log/snort/snort_*/alert
+
+# Cấu hình có bị sửa không
+ls -lt /conf/backup | head
+
+Cách đọc filterlog (đếm theo dấu phẩy, IPv4):
+  cột 4 = tracker (ID rule)   cột 5 = interface     cột 7 = pass/block   cột 8 = in/out
+  cột 17 = tcp/udp            cột 19 = IP nguồn     cột 20 = IP đích
+  cột 21 = cổng nguồn         cột 22 = cổng đích
+Cổng nhớ: 22 SSH, 88 Kerberos, 135 WMI, 389 LDAP, 445 SMB, 3389 RDP, 5985 WinRM
+
+
+====================================
+4. AD VÀ PC (WINDOWS) - PowerShell, Run as Administrator
+====================================
+Log ở: C:\Windows\System32\winevt\Logs
+
+# Đăng nhập vào / trượt
+Get-WinEvent -FilterHashtable @{LogName="Security";Id=4624,4625;StartTime="NGAY_1"} | fl TimeCreated,Id,Message
+
+# DCSync
+Get-WinEvent -FilterHashtable @{LogName="Security";Id=4662;StartTime="NGAY_1"} | ? Message -match "1131f6a[ad]" | fl TimeCreated,Message
+
+# Service mới (PsExec hay để lại)
+Get-WinEvent -FilterHashtable @{LogName="System";Id=7045} | fl TimeCreated,Message
+
+# Task mới tạo
+Get-WinEvent -FilterHashtable @{LogName="Security";Id=4698} | fl TimeCreated,Message
+
+# Task không phải của Microsoft, kèm lệnh nó chạy
+Get-ScheduledTask | ? TaskPath -notlike "\Microsoft\*" | % { $_.TaskName + " | " + $_.Actions.Execute + " " + $_.Actions.Arguments }
+
+# Xem chi tiết 1 task
+schtasks /query /tn "TEN_TASK" /v /fo LIST
+
+# Service có đường dẫn lạ
+Get-CimInstance Win32_Service | ? PathName -notmatch "System32|Program Files" | select Name,State,PathName | fl
+
+# Run key
+reg query HKLM\Software\Microsoft\Windows\CurrentVersion\Run
+reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run
+
+# Tiến trình kèm dòng lệnh và tiến trình cha
+Get-CimInstance Win32_Process | select ProcessId,ParentProcessId,Name,CommandLine | fl
+
+# Kết nối tới C2, rồi tra PID (cột OwningProcess)
+Get-NetTCPConnection -RemoteAddress IP_C2
+Get-Process -Id PID | select Name,Path
+
+# File mới
+gci C:\Users,C:\ProgramData,C:\Windows\Temp -Recurse -File -Force -EA 0 | ? CreationTime -gt "NGAY_1" | sort CreationTime | select CreationTime,FullName
+
+# Hash
+Get-FileHash FILE -Algorithm MD5
+Get-FileHash FILE -Algorithm SHA256
+
+# Lịch sử PowerShell của mọi user
+type C:\Users\*\AppData\Roaming\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt
+
+# User và nhóm
+net user
+net localgroup administrators
+net group "Domain Admins" /domain
+
+# Hayabusa: gộp log thành 1 file CSV giờ UTC (chạy trong thư mục hayabusa)
+.\hayabusa.exe csv-timeline -d C:\Windows\System32\winevt\Logs -o out.csv -w -m medium --UTC
+
+# In giờ UTC trước khi chụp màn hình
+(Get-Date).ToUniversalTime()
+
+Dấu hiệu nhớ:
+  WMI exec : tiến trình cha WmiPrvSE.exe, lệnh có  cmd.exe /Q /c ... \\127.0.0.1\ADMIN$\__
+  PsExec   : 7045 với service PSEXESVC (hoặc tên ngẫu nhiên), kèm 4624 type 3
+
+
+====================================
+5. KHẮC PHỤC
+====================================
+Thứ tự: ảnh trước > lấy hash và bản sao > chặn/xoá > ảnh sau > ghi giờ UTC.
+CẢNH BÁO: các lệnh dưới đây xoá hoặc đổi thật. Lấy đủ bằng chứng rồi mới chạy.
+
+--- pfSense (làm trên giao diện) ---
+1. Firewall > Rules > WAN: Block nguồn IP_HACKER, tích Log
+2. Firewall > Rules > DMZ, LAN: Block đích IP_C2, tích Log
+3. Firewall > Rules > DMZ: Block IP_WEB vào SVR/LAN, tích Log
+4. Kéo rule block lên TRÊN rule pass > Save > Apply Changes
+5. Xoá kết nối cũ ở Diagnostics > States, hoặc bằng lệnh:
+pfctl -k IP_HACKER
+pfctl -k 0.0.0.0/0 -k IP_C2
+
+--- WebServer ---
+# Giữ bản sao rồi xoá webshell
+cp -a /DUONG_DAN/shell.php /root/evidence_shell.php.bak
+rm /DUONG_DAN/shell.php
+
+# Cấm chạy PHP trong thư mục upload (Apache, cần AllowOverride bật; nginx phải sửa trong file cấu hình)
+printf '<FilesMatch "\\.(php|phtml|phar)$">\nRequire all denied\n</FilesMatch>\n' > /THU_MUC_UPLOAD/.htaccess
+
+# Dừng tiến trình, khoá user lạ, sửa cron
+kill -9 PID
+passwd -l TEN_USER
+crontab -e -u www-data
+
+# Kiểm tra lại: phải ra 403 hoặc 404
+curl -I http://IP_WEB/DUONG_DAN/shell.php
+
+--- AD và PC ---
+# Xoá task và service (trong PowerShell phải gõ sc.exe, gõ sc là lệnh khác)
+schtasks /delete /tn "TEN_TASK" /f
+sc.exe stop TEN_SERVICE
+sc.exe delete TEN_SERVICE
+
+# Dừng tiến trình rồi xoá file (đã hash và sao lưu)
+Stop-Process -Id PID -Force
+Remove-Item "C:\DUONG_DAN\FILE.exe" -Force
+
+# Chặn C2 bằng tường lửa Windows
+New-NetFirewallRule -DisplayName "Block C2" -Direction Outbound -RemoteAddress IP_C2 -Action Block
+
+# Đổi mật khẩu (dấu * để nhập ẩn)
+net user Administrator * /domain
+
+# Sau DCSync: đổi mật khẩu krbtgt 2 LẦN (thực tế phải chờ giữa 2 lần, trong lab ghi rõ là làm liền)
+net user krbtgt * /domain
+
+
+====================================
+6. PHẦN THÊM (học sau khi thuộc mục 0-5)
+====================================
+
+--- Docker (web chạy trong container thì log KHÔNG ở /var/log của host) ---
+docker ps -a
+docker logs --timestamps TEN_CONTAINER | tail -100
+# File bị thêm (A) hoặc sửa (C) trong container
+docker diff TEN_CONTAINER
+docker exec -it TEN_CONTAINER sh
+
+--- auditd: ai đã chạy lệnh gì ---
+ausearch -i -m EXECVE | tail -50
+ausearch -i -k TEN_KEY
+ausearch -i -f /root/.ssh
+aureport -x --summary
+
+--- .git bị lộ ---
+# Ai tải .git, trả status gì (200 = lộ thật)
+grep "/\.git/" access.log | awk '{print $1,$9}' | sort | uniq -c | sort -rn
+git log --all --oneline
+# Commit nào từng thêm hoặc xoá chữ PASS
+git log --all -p -S "PASS"
+git show COMMIT:config.php
+git cat-file -p SHA
+
+--- FTP (xferlog: cột 12 là o = tải xuống, i = tải lên) ---
+awk '$12=="o"{print $4,$7,$9,$14}' /var/log/xferlog
+awk '$12=="i"{print $4,$7,$9,$14}' /var/log/xferlog
+grep -E "OK LOGIN|FAIL LOGIN" /var/log/vsftpd.log
+
+--- pcap ---
+# IP nào nói chuyện với IP nào
+tshark -r FILE.pcap -q -z conv,ip
+# Mọi request HTTP
+tshark -r FILE.pcap -Y "http.request" -T fields -e frame.time -e ip.src -e http.host -e http.request.uri
+# User và mật khẩu FTP
+tshark -r FILE.pcap -Y "ftp.request.command==USER || ftp.request.command==PASS" -T fields -e ip.src -e ftp.request.arg
+
+Bộ lọc Wireshark:
+tcp.flags.syn==1 && tcp.flags.ack==0
+ip.addr==IP_HACKER && http.request
+
+
+====================================
+7. EVENT ID VÀ MÃ PHẢI NHỚ
+====================================
+4624  đăng nhập được (type 2 tại máy, 3 mạng, 5 service, 10 RDP)
+4625  đăng nhập trượt
+4648  đăng nhập bằng tài khoản khác
+4662  truy cập đối tượng AD; có 1131f6aa / 1131f6ad = DCSync
+4672  đăng nhập có quyền admin
+4688  chạy chương trình
+4697  cài service (log Security)
+4698  tạo scheduled task
+4720  tạo user
+4728 / 4732  thêm vào nhóm global / local
+4768  xin vé TGT
+4769  xin vé dịch vụ; 0x17 = nghi Kerberoasting
+4771 / 4776  Kerberos trượt / xác thực NTLM
+7045  cài service (log System)
+1102  xoá log Security
+1116  Defender phát hiện mã độc
+4104  nội dung script PowerShell
+Sysmon: 1 tiến trình, 3 mạng, 7 nạp DLL, 10 đọc lsass, 11 tạo file, 13 registry, 22 DNS
+
+MITRE: T1595 quét | T1190 khai thác web | T1505.003 webshell | T1110.003 spray
+       T1003.006 DCSync | T1047 WMI | T1021.002 SMB/PsExec | T1053.005 task | T1053.003 cron
+       T1098.004 SSH key | T1071.001 C2 web
+
+Hash: MD5 dài 32 ký tự, SHA-256 dài 64 ký tự.
+Hash bắt đầu d41d8cd9 (MD5) hoặc e3b0c442 (SHA-256) là file rỗng, KHÔNG đưa vào IOC.
+
+
+====================================
+8. LỆNH KHÔNG RA KẾT QUẢ
+====================================
+Splunk:
+1. Time picker đã để All time chưa
+2. Tên index đúng chưa (chạy lại S1)
+3. Tên trường đúng chưa, phân biệt HOA thường. Xem tên thật bằng câu này:
+index=TEN | head 1000 | fieldsummary | table field count
+4. Bỏ tên trường, tìm chuỗi thô:
+index=TEN "GIA_TRI"
+Linux: đã là root chưa (sudo -i). Log có thể nằm trong Docker hoặc ở /var/log/secure.
+Windows: đã mở PowerShell bằng Run as Administrator chưa.
+Bí quá 10 phút: ghi "chưa xác minh" kèm lệnh đã chạy, rồi sang phần khác.
